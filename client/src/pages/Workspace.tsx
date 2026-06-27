@@ -1,4 +1,9 @@
 import { useState, useRef, useEffect } from "react";
+import { KPICard } from "@/components/KPICard";
+import { ResultChart } from "@/components/ResultChart";
+import { SearchableSchemaTree } from "@/components/SearchableSchemaTree";
+import { ResultSkeleton } from "@/components/ResultSkeleton";
+import { exportToCSV, findNumericColumn, findStringColumn } from "@/lib/exportUtils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -26,6 +31,8 @@ import {
   Menu,
   LogOut,
   Sparkles,
+  Download,
+  TrendingUp,
 } from "lucide-react";
 import { useLocation } from "wouter";
 
@@ -268,47 +275,7 @@ export default function Workspace() {
                 <h3 className="text-xs font-semibold text-muted-foreground mb-2">
                   Schema Browser
                 </h3>
-                <ScrollArea className="h-full">
-                  <div className="space-y-1 pr-4">
-                    {schema
-                      .filter((item) => item.type === "table")
-                      .map((table) => (
-                        <div key={table.id}>
-                          <button
-                            onClick={() => toggleSchemaItem(table.id)}
-                            className="w-full flex items-center gap-2 p-2 rounded hover:bg-card/50 transition-colors text-sm"
-                          >
-                            {table.expanded ? (
-                              <ChevronDown className="w-3 h-3 text-cyan-400" />
-                            ) : (
-                              <ChevronRight className="w-3 h-3 text-cyan-400" />
-                            )}
-                            <Database className="w-3 h-3" />
-                            <span>{table.name}</span>
-                          </button>
-
-                          {table.expanded && (
-                            <div className="ml-4 space-y-1">
-                              {schema
-                                .filter((item) => item.parentId === table.id)
-                                .map((column) => (
-                                  <div
-                                    key={column.id}
-                                    className="flex items-center gap-2 p-2 rounded hover:bg-card/50 transition-colors text-xs text-muted-foreground"
-                                  >
-                                    <div className="w-3 h-3 rounded-full border border-cyan-400/50" />
-                                    <span>{column.name}</span>
-                                    <span className="ml-auto text-cyan-400/70">
-                                      {column.dataType}
-                                    </span>
-                                  </div>
-                                ))}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                  </div>
-                </ScrollArea>
+                <SearchableSchemaTree items={schema} onToggle={toggleSchemaItem} />
               </div>
             </>
           )}
@@ -470,10 +437,58 @@ export default function Workspace() {
 
                     {message.results && (
                       <div className="mt-4 pt-4 border-t border-border/50">
-                        <span className="text-xs font-semibold text-cyan-400 flex items-center gap-1 mb-2">
-                          <BarChart3 className="w-3 h-3" />
-                          Results ({message.results.length} rows)
-                        </span>
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="text-xs font-semibold text-cyan-400 flex items-center gap-1">
+                            <BarChart3 className="w-3 h-3" />
+                            Results ({message.results.length} rows)
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="gap-1 text-xs h-6"
+                            title="Export results as CSV"
+                            onClick={() => {
+                              if (message.results) {
+                                const timestamp = new Date().toISOString().slice(0, 10);
+                                exportToCSV(message.results, `query-results-${timestamp}.csv`);
+                              }
+                            }}
+                          >
+                            <Download className="w-3 h-3" />
+                            Export
+                          </Button>
+                        </div>
+
+                        {/* KPI Cards */}
+                        {message.results.length > 0 && (
+                          <div className="grid grid-cols-2 gap-2 mb-4">
+                            <KPICard
+                              label="Total Rows"
+                              value={message.results.length}
+                              color="cyan"
+                            />
+                            <KPICard
+                              label="Columns"
+                              value={Object.keys(message.results[0] || {}).length}
+                              color="purple"
+                            />
+                          </div>
+                        )}
+
+                        {/* Chart Visualization */}
+                        {message.results.length > 0 && (() => {
+                          const xKey = findStringColumn(message.results) || Object.keys(message.results[0] || {})[0];
+                          const yKey = findNumericColumn(message.results) || Object.keys(message.results[0] || {})[1];
+                          return (
+                            <ResultChart
+                              type="bar"
+                              data={message.results}
+                              xKey={xKey}
+                              yKey={yKey}
+                              title="Data Visualization"
+                            />
+                          );
+                        })()}
                         <div className="mt-2 overflow-x-auto">
                           <table className="w-full text-xs">
                             <thead>
@@ -517,32 +532,24 @@ export default function Workspace() {
               ))}
 
               {isLoading && (
-                <div className="flex justify-start">
-                  <div className="glass rounded-lg p-4 pulse-cyan">
+                <div className="flex justify-start w-full">
+                  <div className="w-full max-w-xl">
                     {querySteps.length > 0 ? (
-                      <div className="space-y-2">
-                        {querySteps.map((step, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-center gap-2 text-xs text-cyan-400 entrance-fade"
-                          >
-                            <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-                            {step}
-                          </div>
-                        ))}
+                      <div className="glass rounded-lg p-4 pulse-cyan">
+                        <div className="space-y-2">
+                          {querySteps.map((step, idx) => (
+                            <div
+                              key={idx}
+                              className="flex items-center gap-2 text-xs text-cyan-400 entrance-fade"
+                            >
+                              <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                              {step}
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     ) : (
-                      <div className="flex gap-2">
-                        <div className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" />
-                        <div
-                          className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce"
-                          style={{ animationDelay: "100ms" }}
-                        />
-                        <div
-                          className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce"
-                          style={{ animationDelay: "200ms" }}
-                        />
-                      </div>
+                      <ResultSkeleton />
                     )}
                   </div>
                 </div>

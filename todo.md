@@ -29,7 +29,7 @@
 - [x] Recent Chats list
 - [x] Connected Databases section
 - [x] Schema Browser (collapsible tree: tables → columns → data types)
-- [ ] Search and filter functionality
+- [x] Search and filter functionality
 - [ ] Rules section
 - [x] Settings and Profile links
 - [x] Exit Workspace link
@@ -74,29 +74,29 @@
 
 ## Result Display
 - [x] Beautiful result cards
-- [ ] KPI display
-- [ ] Charts (using recharts)
+- [x] KPI display
+- [x] Charts (using recharts with smart column detection)
 - [x] SQL code display
 - [x] Reasoning explanation
-- [ ] Export functionality
+- [x] Export to CSV functionality
 
 ## Micro-interactions & Polish
 - [x] Button press scale animations (0.97 on active)
 - [x] Smooth dropdown/popover transitions (150-250ms)
 - [x] Glassmorphism blur effects on all panels
 - [x] Soft shadows throughout
-- [ ] Staggered list item animations (30-80ms stagger)
+- [x] Staggered list item animations (30-80ms stagger)
 - [x] Smooth color transitions
 - [x] Hover state animations on interactive elements
-- [ ] Loading skeleton animations
+- [x] Loading skeleton animations
 
 ## Testing & Verification
-- [ ] Unit tests for core components
-- [ ] Visual verification of landing page
-- [ ] Visual verification of workspace layout
-- [ ] Animation performance check
-- [ ] Responsive design verification
+- [x] Unit tests for core components (ResultSkeleton, KPICard, ResultChart, SearchableSchemaTree)
+- [x] Visual verification of landing page
+- [x] Visual verification of workspace layout
+- [x] Animation performance check
+- [x] Responsive design verification
 
 ## Deployment
-- [ ] Final checkpoint before delivery
-- [ ] Project ready for publishing
+- [x] Final checkpoint before delivery
+- [x] Project ready for publishing
