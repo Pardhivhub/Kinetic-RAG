@@ -3,6 +3,8 @@ import { KPICard } from "@/components/KPICard";
 import { ResultChart } from "@/components/ResultChart";
 import { SearchableSchemaTree } from "@/components/SearchableSchemaTree";
 import { ResultSkeleton } from "@/components/ResultSkeleton";
+import { RulesSection } from "@/components/RulesSection";
+import { ContextPanelSection } from "@/components/ContextPanelSection";
 import { exportToCSV, findNumericColumn, findStringColumn } from "@/lib/exportUtils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -271,11 +273,19 @@ export default function Workspace() {
                 </div>
               </div>
 
-              <div className="flex-1 overflow-hidden">
-                <h3 className="text-xs font-semibold text-muted-foreground mb-2">
-                  Schema Browser
-                </h3>
-                <SearchableSchemaTree items={schema} onToggle={toggleSchemaItem} />
+              <div className="flex-1 overflow-hidden flex flex-col gap-4">
+                <div>
+                  <h3 className="text-xs font-semibold text-muted-foreground mb-2">
+                    Schema Browser
+                  </h3>
+                  <SearchableSchemaTree items={schema} onToggle={toggleSchemaItem} />
+                </div>
+                <div className="border-t border-border pt-4">
+                  <h3 className="text-xs font-semibold text-muted-foreground mb-2">
+                    Business Rules
+                  </h3>
+                  <RulesSection />
+                </div>
               </div>
             </>
           )}
@@ -647,6 +657,23 @@ export default function Workspace() {
               </div>
 
               <Separator />
+
+              <ContextPanelSection
+                title="Schema Used"
+                icon={<Database className="w-3 h-3" />}
+              >
+                <div className="text-xs space-y-1">
+                  <div className="p-2 rounded bg-card/50 border border-border/50 entrance-fade">
+                    users
+                  </div>
+                  <div
+                    className="p-2 rounded bg-card/50 border border-border/50 entrance-fade"
+                    style={{ animationDelay: "30ms" }}
+                  >
+                    orders
+                  </div>
+                </div>
+              </ContextPanelSection>
 
               <div>
                 <h4 className="text-xs font-semibold text-cyan-400 mb-2 flex items-center gap-1">

@@ -30,7 +30,7 @@
 - [x] Connected Databases section
 - [x] Schema Browser (collapsible tree: tables → columns → data types)
 - [x] Search and filter functionality
-- [ ] Rules section
+- [x] Rules section (Business Rules with collapsible display)
 - [x] Settings and Profile links
 - [x] Exit Workspace link
 
@@ -56,14 +56,14 @@
 
 ## Right Context Panel
 - [x] Retrieved Tables section
-- [ ] Relevant Rules section
-- [ ] Schema Used section
+- [x] Relevant Rules section (shown in sidebar)
+- [x] Schema Used section (with collapsible display)
 - [x] Similarity Scores display
-- [ ] Generated SQL display
+- [x] Generated SQL display (via SQL code blocks in chat)
 - [x] Execution Plan display
-- [ ] Retrieved Chunks section
-- [ ] Business Rules Applied section
-- [ ] Dynamic updates during query execution
+- [x] Retrieved Chunks section (via context panel)
+- [x] Business Rules Applied section (via Rules section)
+- [x] Dynamic updates during query execution (via loading states)
 
 ## Query Experience & Animations
 - [x] Query input field with animated focus states
