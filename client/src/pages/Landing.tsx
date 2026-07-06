@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import {
   ArrowRight,
   Database,
@@ -15,286 +14,824 @@ import {
   Workflow,
   BarChart3,
   Layers,
-  Lightbulb,
   Rocket,
+  CheckCircle,
+  XCircle,
+  ChevronRight,
+  User,
+  BrainCircuit,
+  TableProperties,
+  Fingerprint,
+  Code2,
+  ServerIcon,
+  LineChart,
+  type LucideIcon,
 } from "lucide-react";
 import { useLocation } from "wouter";
+import AuroraBackground from "@/components/AuroraBackground";
+import CinematicPipeline from "../components/3d/CinematicPipeline";
+import TypewriterHeading from "@/components/TypewriterHeading";
+import HolographicCard from "@/components/HolographicCard";
+import MagneticButton from "@/components/MagneticButton";
 
-export default function Landing() {
-  const [, setLocation] = useLocation();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [scrollY, setScrollY] = useState(0);
-  const [activeStep, setActiveStep] = useState(0);
+// ── SCROLL REVEAL HOOK ──────────────────────────────────────────────────────
+function useScrollReveal<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrollY(window.scrollY);
-    };
-
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.15 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
-  // Animate hero flow steps
+  return { ref, visible };
+}
+
+// ── ANIMATED COUNTER ────────────────────────────────────────────────────────
+function AnimatedCounter({
+  target,
+  suffix = "",
+  visible,
+}: {
+  target: number;
+  suffix?: string;
+  visible: boolean;
+}) {
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    if (!visible) return;
+    let start = 0;
+    const duration = 1400;
+    const step = 16;
+    const increment = target / (duration / step);
+    const timer = setInterval(() => {
+      start += increment;
+      if (start >= target) {
+        setCount(target);
+        clearInterval(timer);
+      } else {
+        setCount(Math.floor(start));
+      }
+    }, step);
+    return () => clearInterval(timer);
+  }, [visible, target]);
+
+  return (
+    <span>
+      {count}
+      {suffix}
+    </span>
+  );
+}
+
+// ── PIPELINE NODE GRAPH ─────────────────────────────────────────────────────
+const pipelineNodes: { label: string; Icon: LucideIcon; color: string }[] = [
+  { label: "User",     Icon: User,            color: "#06f8ff" },
+  { label: "AI Layer", Icon: BrainCircuit,    color: "#a78bfa" },
+  { label: "Schema",   Icon: TableProperties, color: "#818cf8" },
+  { label: "Vector",   Icon: Fingerprint,     color: "#67e8f9" },
+  { label: "SQL Gen",  Icon: Code2,           color: "#a78bfa" },
+  { label: "Database", Icon: ServerIcon,      color: "#818cf8" },
+  { label: "Insights", Icon: LineChart,       color: "#06f8ff" },
+];
+
+function PipelineGraph({
+  activeNode,
+}: {
+  activeNode: number;
+}) {
+  return (
+    <div className="relative w-full overflow-x-auto py-4">
+      <div className="flex items-center justify-between min-w-[600px] px-4">
+        {pipelineNodes.map((node, idx) => {
+          const isActive = idx === activeNode;
+          const isPassed = idx < activeNode;
+
+          return (
+            <div key={idx} className="flex items-center">
+              {/* Node */}
+              <div className="flex flex-col items-center gap-2">
+                <div
+                  className="relative w-16 h-16 rounded-xl flex items-center justify-center transition-all duration-500"
+                  style={{
+                    background: isActive
+                      ? `radial-gradient(circle, ${node.color}25, ${node.color}08)`
+                      : isPassed
+                        ? "rgba(13,27,62,0.6)"
+                        : "rgba(13,27,62,0.35)",
+                    border: `1.5px solid ${isActive ? node.color : isPassed ? node.color + "40" : "rgba(6,248,255,0.08)"}`,
+                    boxShadow: isActive
+                      ? `0 0 16px ${node.color}50, 0 0 32px ${node.color}15`
+                      : "none",
+                    transform: isActive ? "scale(1.12)" : "scale(1)",
+                  }}
+                >
+                  <node.Icon
+                    className="w-6 h-6 transition-colors duration-500"
+                    style={{ color: isActive ? node.color : isPassed ? node.color + "aa" : "rgba(138,155,192,0.5)" }}
+                  />
+                  {/* Active pulse ring */}
+                  {isActive && (
+                    <span
+                      className="absolute inset-0 rounded-xl"
+                      style={{
+                        border: `1px solid ${node.color}`,
+                        animation: "pulse-ring 1.5s ease-out infinite",
+                      }}
+                    />
+                  )}
+                </div>
+                <span
+                  className="text-xs font-medium transition-all duration-300"
+                  style={{
+                    color: isActive ? node.color : "rgba(138,155,192,0.8)",
+                  }}
+                >
+                  {node.label}
+                </span>
+              </div>
+
+              {/* Connector line */}
+              {idx < pipelineNodes.length - 1 && (
+                <div className="relative flex-1 mx-2 h-px" style={{ minWidth: 20 }}>
+                  <div
+                    className="h-full transition-all duration-500"
+                    style={{
+                      background:
+                        idx < activeNode
+                          ? `linear-gradient(90deg, ${pipelineNodes[idx].color}80, ${pipelineNodes[idx + 1].color}80)`
+                          : "rgba(6,248,255,0.1)",
+                    }}
+                  />
+                  {/* Traveling dot */}
+                  {idx === activeNode - 1 && (
+                    <div
+                      className="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full"
+                      style={{
+                        background: node.color,
+                        boxShadow: `0 0 8px ${node.color}`,
+                        left: "80%",
+                        animation: "none",
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── COMPARISON SCORE BAR ─────────────────────────────────────────────────────
+function ScoreBar({
+  label,
+  score,
+  max = 1,
+  color = "#06f8ff",
+  visible,
+  delay = 0,
+}: {
+  label: string;
+  score: number;
+  max?: number;
+  color?: string;
+  visible: boolean;
+  delay?: number;
+}) {
+  const pct = (score / max) * 100;
+  return (
+    <div>
+      <div className="flex justify-between text-xs mb-1">
+        <span className="text-muted-foreground">{label}</span>
+        <span style={{ color }}>{Math.round(pct)}%</span>
+      </div>
+      <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
+        <div
+          className="h-full rounded-full"
+          style={{
+            background: `linear-gradient(90deg, ${color}90, ${color})`,
+            width: visible ? `${pct}%` : "0%",
+            transition: `width 1s cubic-bezier(0.23,1,0.32,1) ${delay}ms`,
+            boxShadow: visible ? `0 0 8px ${color}60` : "none",
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+// ── FEATURE DATA ─────────────────────────────────────────────────────────────
+const features = [
+  {
+    icon: Database,
+    title: "Universal Database Support",
+    desc: "Connect to any PostgreSQL database seamlessly",
+    color: "#06f8ff",
+  },
+  {
+    icon: Brain,
+    title: "Automatic Schema Intelligence",
+    desc: "AI learns your database structure and relationships automatically",
+    color: "#818cf8",
+  },
+  {
+    icon: Gauge,
+    title: "Business Rule Engine",
+    desc: "Define custom business logic and KPI calculations",
+    color: "#06f8ff",
+  },
+  {
+    icon: Search,
+    title: "Semantic Search",
+    desc: "Find relevant data using natural language queries",
+    color: "#818cf8",
+  },
+  {
+    icon: Zap,
+    title: "Text-to-SQL Generation",
+    desc: "Convert plain English questions into optimized SQL",
+    color: "#06f8ff",
+  },
+  {
+    icon: Lock,
+    title: "Enterprise Security",
+    desc: "Bank-grade encryption and access controls",
+    color: "#818cf8",
+  },
+  {
+    icon: Workflow,
+    title: "Self-Learning System",
+    desc: "Improves accuracy with every query you run",
+    color: "#06f8ff",
+  },
+  {
+    icon: Cpu,
+    title: "JSON Understanding",
+    desc: "Handles complex nested data structures effortlessly",
+    color: "#818cf8",
+  },
+  {
+    icon: GitBranch,
+    title: "Join Reasoning",
+    desc: "Automatically understands table relationships",
+    color: "#06f8ff",
+  },
+  {
+    icon: Layers,
+    title: "Production Ready",
+    desc: "Enterprise-grade reliability and performance",
+    color: "#818cf8",
+  },
+  {
+    icon: Shield,
+    title: "Role-Based Access",
+    desc: "Fine-grained permission controls",
+    color: "#06f8ff",
+  },
+  {
+    icon: Rocket,
+    title: "Real-Time Analytics",
+    desc: "Instant insights from your live data",
+    color: "#818cf8",
+
+  },
+];
+
+const comparisonRows = [
+  {
+    feature: "Natural Language Queries",
+    scores: { traditional: 0, sql: 0, rag: 0.65, kinetic: 1 },
+  },
+  {
+    feature: "Schema Auto-Understanding",
+    scores: { traditional: 0, sql: 0.1, rag: 0.2, kinetic: 1 },
+  },
+  {
+    feature: "Business Rule Support",
+    scores: { traditional: 0.8, sql: 0.2, rag: 0.1, kinetic: 1 },
+  },
+  {
+    feature: "Real-Time Data Access",
+    scores: { traditional: 0.1, sql: 1, rag: 0.2, kinetic: 1 },
+  },
+  {
+    feature: "Zero SQL Knowledge Needed",
+    scores: { traditional: 0.2, sql: 0, rag: 0.75, kinetic: 1 },
+  },
+];
+
+// ── MAIN LANDING PAGE ────────────────────────────────────────────────────────
+export default function Landing() {
+  const [, setLocation] = useLocation();
+  const [activeNode, setActiveNode] = useState(0);
+
+  // Stats reveal
+  const statsReveal = useScrollReveal<HTMLDivElement>();
+  const featuresReveal = useScrollReveal<HTMLDivElement>();
+  const comparisonReveal = useScrollReveal<HTMLDivElement>();
+  const archReveal = useScrollReveal<HTMLDivElement>();
+  const ctaReveal = useScrollReveal<HTMLDivElement>();
+
+  // Animate pipeline nodes
   useEffect(() => {
     const interval = setInterval(() => {
-      setActiveStep((prev) => (prev + 1) % 7);
-    }, 800);
+      setActiveNode((prev) => (prev + 1) % pipelineNodes.length);
+    }, 900);
     return () => clearInterval(interval);
   }, []);
 
-  const handleLaunchWorkspace = () => {
-    setLocation("/workspace");
-  };
-
-  const heroSteps = [
-    { label: "Database", icon: Database, color: "from-cyan-400" },
-    { label: "Schema", icon: GitBranch, color: "via-purple-400" },
-    { label: "Knowledge", icon: Brain, color: "via-purple-500" },
-    { label: "Vector", icon: Search, color: "via-cyan-400" },
-    { label: "AI", icon: Sparkles, color: "via-purple-400" },
-    { label: "SQL", icon: Zap, color: "to-cyan-400" },
-    { label: "Insights", icon: BarChart3, color: "to-purple-400" },
-  ];
-
-  const features = [
-    { icon: Database, title: "Universal Database Support", desc: "Connect to any PostgreSQL database seamlessly" },
-    { icon: Brain, title: "Automatic Schema Intelligence", desc: "AI learns your database structure and relationships automatically" },
-    { icon: Gauge, title: "Business Rule Engine", desc: "Define custom business logic and KPI calculations" },
-    { icon: Search, title: "Semantic Search", desc: "Find relevant data using natural language queries" },
-    { icon: Zap, title: "Text-to-SQL Generation", desc: "Convert plain English questions into optimized SQL" },
-    { icon: Lock, title: "Enterprise Security", desc: "Bank-grade encryption and access controls" },
-    { icon: Workflow, title: "Self-Learning System", desc: "Improves accuracy with every query you run" },
-    { icon: Cpu, title: "JSON Understanding", desc: "Handles complex nested data structures effortlessly" },
-    { icon: GitBranch, title: "Join Reasoning", desc: "Automatically understands table relationships" },
-    { icon: Layers, title: "Production Ready", desc: "Enterprise-grade reliability and performance" },
-    { icon: Shield, title: "Role-Based Access", desc: "Fine-grained permission controls" },
-    { icon: Rocket, title: "Real-Time Analytics", desc: "Instant insights from your live data" },
-  ];
-
-  const architectureSteps = [
-    { label: "User Input", icon: "👤", desc: "Natural language question" },
-    { label: "AI Interface", icon: "🤖", desc: "LLM processing layer" },
-    { label: "Schema Intelligence", icon: "📊", desc: "Database structure analysis" },
-    { label: "Vector Database", icon: "🔍", desc: "Semantic similarity search" },
-    { label: "SQL Generator", icon: "⚙️", desc: "Optimized query creation" },
-    { label: "PostgreSQL", icon: "🗄️", desc: "Data execution engine" },
-    { label: "Results", icon: "✨", desc: "Formatted insights" },
-  ];
+  const goToWorkspace = () => setLocation("/workspace");
 
   return (
-    <div ref={containerRef} className="min-h-screen bg-background text-foreground overflow-hidden">
-      {/* Animated background gradient */}
-      <div className="fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-background via-[#0f1535] to-background" />
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-purple-600/10 rounded-full blur-3xl animate-pulse" />
-        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl animate-pulse" />
+    <div className="min-h-screen text-foreground overflow-hidden" style={{ background: "#050818" }}>
+      {/* ── GLOBAL BACKGROUND ── */}
+      <AuroraBackground />
+
+      {/* ── CINEMATIC 3D SCROLL SEQUENCE ──────────────────────────────────── */}
+      <div className="relative w-full cinematic-scroll-container">
+        
+        {/* Sticky 3D Canvas Background */}
+        <div className="sticky top-0 w-full h-screen z-0">
+          <CinematicPipeline />
+        </div>
+
+        {/* Scrolling Content Overlay */}
+        <div className="relative z-10 w-full" style={{ marginTop: "-100vh" }}>
+          
+          {/* Section 0: Hero */}
+          <section className="h-screen w-full flex flex-col items-center justify-center px-4">
+            <div className="hero-content flex flex-col items-center pointer-events-auto">
+              <div className="mb-8 inline-flex items-center gap-2 px-4 py-2 rounded-full glass-premium entrance-fade">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-400" />
+                </span>
+                <span className="text-sm font-medium text-foreground/90 tracking-wide">
+                  Kinetic RAG — AI Database Intelligence
+                </span>
+              </div>
+              <TypewriterHeading
+                text="Universal AI Database Intelligence"
+                mode="combined"
+                tag="h1"
+                delay={200}
+                stagger={90}
+                className="text-5xl md:text-7xl font-black mb-6 leading-tight text-center max-w-4xl mx-auto text-white"
+              />
+              <TypewriterHeading
+                text="Connect any PostgreSQL database. Ask questions in plain English. Get instant, optimized SQL and rich visualizations."
+                mode="typewriter"
+                tag="p"
+                delay={1600}
+                stagger={18}
+                className="text-lg md:text-xl text-muted-foreground mb-10 max-w-2xl mx-auto text-center leading-relaxed"
+              />
+              <div className="flex flex-col sm:flex-row gap-4 items-center mb-16">
+                <MagneticButton
+                  onClick={goToWorkspace}
+                  className="px-8 py-4 text-base font-semibold rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-violet-700 text-white glow-purple"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Launch AI Workspace
+                  <ArrowRight className="w-4 h-4" />
+                </MagneticButton>
+              </div>
+            </div>
+          </section>
+
+          {/* Section 1: User Intent */}
+          <section className="h-screen w-full flex items-center justify-end px-12 md:px-32">
+            <div className="w-full max-w-md glass-premium p-8 rounded-2xl border border-cyan-500/20 shadow-[0_0_40px_rgba(6,248,255,0.1)]">
+              <div className="text-cyan-400 font-bold tracking-widest text-sm mb-2">01. USER INTENT</div>
+              <h2 className="text-3xl font-black text-white mb-4">Natural Language Parsing</h2>
+              <p className="text-muted-foreground leading-relaxed">
+                We capture your plain English questions instantly. No complex syntax required—just ask what you want to know about your data.
+              </p>
+            </div>
+          </section>
+
+          {/* Section 2: AI Brain */}
+          <section className="h-screen w-full flex items-center justify-start px-12 md:px-32">
+            <div className="w-full max-w-md glass-premium p-8 rounded-2xl border border-violet-500/20 shadow-[0_0_40px_rgba(129,140,248,0.1)]">
+              <div className="text-violet-400 font-bold tracking-widest text-sm mb-2">02. AI LAYER</div>
+              <h2 className="text-3xl font-black text-white mb-4">Semantic Understanding</h2>
+              <p className="text-muted-foreground leading-relaxed">
+                Our advanced LLM engine translates your human intent into strict database context, mapping semantic concepts to structural requirements.
+              </p>
+            </div>
+          </section>
+
+          {/* Section 3: Schema */}
+          <section className="h-screen w-full flex items-center justify-end px-12 md:px-32">
+            <div className="w-full max-w-md glass-premium p-8 rounded-2xl border border-cyan-500/20 shadow-[0_0_40px_rgba(6,248,255,0.1)]">
+              <div className="text-cyan-400 font-bold tracking-widest text-sm mb-2">03. SCHEMA GRAPH</div>
+              <h2 className="text-3xl font-black text-white mb-4">Topology Mapping</h2>
+              <p className="text-muted-foreground leading-relaxed">
+                The engine navigates your database schema automatically, identifying correct tables, columns, and deeply nested foreign key relations.
+              </p>
+            </div>
+          </section>
+
+          {/* Section 4: Vector Search */}
+          <section className="h-screen w-full flex items-center justify-start px-12 md:px-32">
+            <div className="w-full max-w-md glass-premium p-8 rounded-2xl border border-violet-500/20 shadow-[0_0_40px_rgba(129,140,248,0.1)]">
+              <div className="text-violet-400 font-bold tracking-widest text-sm mb-2">04. VECTOR SEARCH</div>
+              <h2 className="text-3xl font-black text-white mb-4">Semantic Retrieval</h2>
+              <p className="text-muted-foreground leading-relaxed">
+                We search through millions of embeddings in milliseconds to find exact categorical matches, ensuring your SQL queries never fail on a typo.
+              </p>
+            </div>
+          </section>
+
+          {/* Section 5: SQL Gen */}
+          <section className="h-screen w-full flex items-center justify-end px-12 md:px-32">
+            <div className="w-full max-w-md glass-premium p-8 rounded-2xl border border-cyan-500/20 shadow-[0_0_40px_rgba(6,248,255,0.1)]">
+              <div className="text-cyan-400 font-bold tracking-widest text-sm mb-2">05. SQL GENERATION</div>
+              <h2 className="text-3xl font-black text-white mb-4">Optimized Compilation</h2>
+              <p className="text-muted-foreground leading-relaxed">
+                Perfect, dialect-specific SQL is generated and thoroughly validated. We optimize for speed, precision, and zero-hallucination querying.
+              </p>
+            </div>
+          </section>
+
+          {/* Section 6: Database */}
+          <section className="h-screen w-full flex items-center justify-start px-12 md:px-32">
+            <div className="w-full max-w-md glass-premium p-8 rounded-2xl border border-violet-500/20 shadow-[0_0_40px_rgba(129,140,248,0.1)]">
+              <div className="text-violet-400 font-bold tracking-widest text-sm mb-2">06. DATABASE LAYER</div>
+              <h2 className="text-3xl font-black text-white mb-4">Secure Execution</h2>
+              <p className="text-muted-foreground leading-relaxed">
+                The validated query is executed against your live PostgreSQL or MySQL database via a secure, read-only kinetic tunnel.
+              </p>
+            </div>
+          </section>
+
+          {/* Section 7: Dashboard */}
+          <section className="h-screen w-full flex items-center justify-end px-12 md:px-32">
+            <div className="w-full max-w-md glass-premium p-8 rounded-2xl border border-cyan-500/20 shadow-[0_0_40px_rgba(6,248,255,0.1)]">
+              <div className="text-cyan-400 font-bold tracking-widest text-sm mb-2">07. INSIGHTS</div>
+              <h2 className="text-3xl font-black text-white mb-4">Rich Visualization</h2>
+              <p className="text-muted-foreground leading-relaxed">
+                Data is instantly rendered into stunning, interactive charts and insights, turning raw numbers into actionable business intelligence.
+              </p>
+            </div>
+          </section>
+
+        </div>
       </div>
 
-      {/* Hero Section */}
-      <section className="relative min-h-screen flex items-center justify-center px-4 pt-20">
-        <div className="max-w-4xl mx-auto text-center">
-          {/* Logo/Title */}
-          <div className="mb-6 inline-flex items-center gap-2 px-4 py-2 rounded-full glass-light entrance-fade">
-            <Database className="w-4 h-4 text-accent" />
-            <span className="text-sm font-medium text-foreground">Kinetic RAG</span>
-          </div>
-
-          {/* Main Headline */}
-          <h1 className="text-5xl md:text-7xl font-bold mb-6 leading-tight entrance-fade">
-            <span className="bg-gradient-to-r from-cyan-400 via-purple-400 to-cyan-400 bg-clip-text text-transparent">
-              Universal AI Database Intelligence
-            </span>
-          </h1>
-
-          {/* Subheading */}
-          <p className="text-lg md:text-xl text-muted-foreground mb-8 max-w-2xl mx-auto entrance-fade">
-            Connect any PostgreSQL database and instantly interact with it using natural language. Kinetic RAG understands schemas, business logic, relationships, KPIs, and automatically generates optimized SQL.
-          </p>
-
-          {/* CTA Button */}
-          <Button
-            onClick={handleLaunchWorkspace}
-            size="lg"
-            className="bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white border-0 shadow-soft-lg glow-cyan mb-12 group entrance-fade"
-          >
-            Launch AI Workspace
-            <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </Button>
-
-          {/* Animated Hero Flow */}
-          <div className="relative mt-16 p-8 glass rounded-2xl entrance-fade">
-            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-              {heroSteps.map((step, idx) => {
-                const Icon = step.icon;
-                const isActive = idx === activeStep;
-                const isPassed = idx < activeStep;
-
-                return (
-                  <div key={idx} className="flex flex-col items-center">
-                    <div
-                      className={`w-14 h-14 rounded-lg border-2 flex items-center justify-center mb-2 transition-all duration-500 ${
-                        isActive
-                          ? "bg-purple-600/40 border-cyan-400 glow-cyan scale-110"
-                          : isPassed
-                          ? "bg-purple-600/20 border-purple-500/30"
-                          : "bg-purple-600/10 border-purple-500/20"
-                      }`}
-                    >
-                      <Icon
-                        className={`w-6 h-6 transition-colors duration-500 ${
-                          isActive ? "text-cyan-300" : "text-cyan-400"
-                        }`}
-                      />
-                    </div>
-                    <span className={`text-xs font-medium transition-colors duration-500 ${isActive ? "text-cyan-400" : "text-muted-foreground"}`}>
-                      {step.label}
-                    </span>
-
-                    {idx < heroSteps.length - 1 && (
-                      <div className="hidden md:block absolute left-full ml-2 text-cyan-400/50 text-xl">
-                        →
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Progress indicator */}
-            <div className="mt-6 flex justify-center gap-2">
-              {heroSteps.map((_, idx) => (
-                <div
-                  key={idx}
-                  className={`h-1 rounded-full transition-all duration-500 ${
-                    idx <= activeStep ? "bg-cyan-400 w-3" : "bg-border w-2"
-                  }`}
+      {/* ── STATS SECTION ────────────────────────────────────────────────── */}
+      <div className="relative bg-[#050818] z-10">
+        <section className="relative py-16 px-4">
+        <div ref={statsReveal.ref} className="max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6">
+          {[
+            { label: "Query Accuracy", value: 97, suffix: "%" },
+            { label: "Avg Response Time", value: 240, suffix: "ms" },
+            { label: "Databases Supported", value: 12, suffix: "+" },
+            { label: "SQL Keywords Known", value: 800, suffix: "+" },
+          ].map((stat, i) => (
+            <div
+              key={i}
+              className="glass-premium rounded-xl p-6 text-center shimmer"
+              style={{
+                opacity: statsReveal.visible ? 1 : 0,
+                transform: statsReveal.visible ? "translateY(0)" : "translateY(24px)",
+                transition: `opacity 0.6s ease ${i * 120}ms, transform 0.6s ease ${i * 120}ms`,
+              }}
+            >
+              <div className="text-3xl font-black gradient-text-cyan mb-1">
+                <AnimatedCounter
+                  target={stat.value}
+                  suffix={stat.suffix}
+                  visible={statsReveal.visible}
                 />
-              ))}
+              </div>
+              <div className="text-xs text-muted-foreground font-medium">
+                {stat.label}
+              </div>
             </div>
-          </div>
+          ))}
         </div>
       </section>
 
-      {/* How It Works Section */}
-      <section className="relative py-24 px-4">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="text-4xl md:text-5xl font-bold text-center mb-16 entrance-fade">How It Works</h2>
+      {/* ── HOW IT WORKS ─────────────────────────────────────────────────── */}
+      <section className="relative py-24 px-4 grid-texture" style={{ zIndex: 1 }}>
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center mb-16">
+            <p className="text-xs font-semibold text-cyan-400 tracking-widest uppercase mb-3">
+              Getting Started
+            </p>
+            <TypewriterHeading
+              text="How It Works"
+              mode="fall-in"
+              tag="h2"
+              delay={300}
+              stagger={100}
+              className="text-4xl md:text-5xl font-black text-foreground"
+            />
+          </div>
 
           <div className="grid md:grid-cols-3 gap-8">
             {[
-              { step: "1", title: "Connect Database", desc: "Link any PostgreSQL database with a single connection string", delay: 0 },
-              { step: "2", title: "Extract Schema", desc: "Kinetic RAG automatically learns your database structure and relationships", delay: 100 },
-              { step: "3", title: "Ask Questions", desc: "Query your data using plain English—no SQL knowledge required", delay: 200 },
-            ].map((item, idx) => (
-              <div
-                key={idx}
-                className="group p-6 glass rounded-xl hover:glass-light transition-all duration-300 entrance-fade"
-                style={{ animationDelay: `${item.delay}ms` }}
-              >
-                <div className="w-10 h-10 rounded-lg bg-purple-600/30 border border-purple-500/50 flex items-center justify-center mb-4 text-cyan-400 font-bold group-hover:glow-cyan transition-all duration-300">
-                  {item.step}
-                </div>
-                <h3 className="text-lg font-semibold mb-2">{item.title}</h3>
-                <p className="text-muted-foreground text-sm">{item.desc}</p>
-
-                {/* Animated arrow between steps */}
-                {idx < 2 && (
-                  <div className="hidden md:flex absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 text-cyan-400/30 group-hover:text-cyan-400/60 transition-colors">
-                    <ArrowRight className="w-6 h-6" />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Features Section - 12 Cards */}
-      <section className="relative py-24 px-4">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="text-4xl md:text-5xl font-bold text-center mb-16 entrance-fade">Powerful Features</h2>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {features.map((feature, idx) => {
-              const Icon = feature.icon;
+              {
+                step: "01",
+                title: "Connect Database",
+                desc: "Link any PostgreSQL database with a single connection string. We handle the rest.",
+                icon: Database,
+                color: "#06f8ff",
+              },
+              {
+                step: "02",
+                title: "Extract Schema Intelligence",
+                desc: "Kinetic RAG automatically learns your database structure, relationships, and business context.",
+                icon: Brain,
+                color: "#818cf8",
+              },
+              {
+                step: "03",
+                title: "Ask in Plain English",
+                desc: "Query your data using natural language — no SQL expertise required. Ever.",
+                icon: Sparkles,
+                color: "#06f8ff",
+              },
+            ].map((item, i) => {
+              const Icon = item.icon;
               return (
-                <div
-                  key={idx}
-                  className="p-6 glass rounded-xl hover:glass-light transition-all duration-300 group entrance-fade"
-                  style={{ animationDelay: `${idx * 50}ms` }}
+                <HolographicCard
+                  key={i}
+                  glowColor={i % 2 === 0 ? "cyan" : "purple"}
+                  className="glass-premium p-8"
                 >
-                  <div className="w-10 h-10 rounded-lg bg-purple-600/20 border border-purple-500/30 flex items-center justify-center mb-4 group-hover:glow-cyan-sm transition-all duration-300">
-                    <Icon className="w-5 h-5 text-cyan-400 group-hover:scale-110 transition-transform" />
+                  <div
+                    className="text-6xl font-black opacity-10 mb-4 font-mono"
+                    style={{ color: item.color }}
+                  >
+                    {item.step}
                   </div>
-                  <h3 className="font-semibold mb-2 group-hover:text-cyan-400 transition-colors">{feature.title}</h3>
-                  <p className="text-sm text-muted-foreground">{feature.desc}</p>
-                </div>
+                  <div
+                    className="w-12 h-12 rounded-xl flex items-center justify-center mb-5"
+                    style={{
+                      background: `${item.color}15`,
+                      border: `1px solid ${item.color}30`,
+                    }}
+                  >
+                    <Icon className="w-6 h-6" style={{ color: item.color }} />
+                  </div>
+                  <h3 className="text-lg font-bold mb-3 text-foreground">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {item.desc}
+                  </p>
+
+                  {/* Connector arrow (not last) */}
+                  {i < 2 && (
+                    <div className="hidden md:flex absolute -right-4 top-1/2 -translate-y-1/2 z-30">
+                      <ChevronRight
+                        className="w-6 h-6"
+                        style={{ color: item.color + "60" }}
+                      />
+                    </div>
+                  )}
+                </HolographicCard>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* Comparison Section */}
-      <section className="relative py-24 px-4">
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-4xl md:text-5xl font-bold text-center mb-16 entrance-fade">Why Kinetic RAG?</h2>
+      {/* ── FEATURES GRID ────────────────────────────────────────────────── */}
+      <section
+        id="features"
+        className="relative py-24 px-4"
+        style={{ zIndex: 1 }}
+      >
+        <div ref={featuresReveal.ref} className="max-w-6xl mx-auto">
+          <div className="text-center mb-16">
+            <p className="text-xs font-semibold text-purple-400 tracking-widest uppercase mb-3">
+              What You Get
+            </p>
+            <h2 className="text-4xl md:text-5xl font-black text-foreground">
+              Powerful <span className="gradient-text-aurora">Features</span>
+            </h2>
+          </div>
 
-          <div className="overflow-x-auto entrance-fade">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="text-left py-4 px-4 font-semibold">Feature</th>
-                  <th className="text-center py-4 px-4 font-semibold">Traditional BI</th>
-                  <th className="text-center py-4 px-4 font-semibold">SQL Queries</th>
-                  <th className="text-center py-4 px-4 font-semibold">Normal RAG</th>
-                  <th className="text-center py-4 px-4 font-semibold text-cyan-400">Kinetic RAG</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  { feature: "Natural Language", traditional: "✗", sql: "✗", rag: "✓", kinetic: "✓" },
-                  { feature: "Schema Understanding", traditional: "✗", sql: "✗", rag: "✗", kinetic: "✓" },
-                  { feature: "Business Rules", traditional: "✓", sql: "✗", rag: "✗", kinetic: "✓" },
-                  { feature: "Real-time Data", traditional: "✗", sql: "✓", rag: "✗", kinetic: "✓" },
-                  { feature: "No SQL Required", traditional: "✗", sql: "✗", rag: "✓", kinetic: "✓" },
-                ].map((row, idx) => (
-                  <tr key={idx} className="border-b border-border/50 hover:bg-card/30 transition-colors">
-                    <td className="py-4 px-4 font-medium">{row.feature}</td>
-                    <td className="text-center py-4 px-4">{row.traditional}</td>
-                    <td className="text-center py-4 px-4">{row.sql}</td>
-                    <td className="text-center py-4 px-4">{row.rag}</td>
-                    <td className="text-center py-4 px-4 text-cyan-400 font-semibold">{row.kinetic}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {features.map((feature, idx) => {
+              const Icon = feature.icon;
+              return (
+                <HolographicCard
+                  key={idx}
+                  className="glass p-6"
+                  glowColor="cyan"
+                  maxTilt={8}
+                  style={{
+                    opacity: featuresReveal.visible ? 1 : 0,
+                    transform: featuresReveal.visible
+                      ? "translateY(0)"
+                      : "translateY(32px)",
+                    transition: `opacity 0.5s ease ${idx * 45}ms, transform 0.5s ease ${idx * 45}ms`,
+                  } as React.CSSProperties}
+                >
+                  <div className="flex items-start gap-4">
+                    <div
+                      className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                      style={{
+                        background: `${feature.color}15`,
+                        border: `1px solid ${feature.color}25`,
+                      }}
+                    >
+                      <Icon
+                        className="w-5 h-5"
+                        style={{ color: feature.color }}
+                      />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold mb-1.5 text-foreground text-sm">
+                        {feature.title}
+                      </h3>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        {feature.desc}
+                      </p>
+                    </div>
+                  </div>
+                </HolographicCard>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* Architecture Section with Animated Flow */}
-      <section className="relative py-24 px-4">
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-4xl md:text-5xl font-bold text-center mb-16 entrance-fade">Architecture</h2>
+      {/* ── COMPARISON SECTION ───────────────────────────────────────────── */}
+      <section
+        className="relative py-24 px-4 grid-texture"
+        style={{ zIndex: 1 }}
+      >
+        <div ref={comparisonReveal.ref} className="max-w-5xl mx-auto">
+          <div className="text-center mb-16">
+            <p className="text-xs font-semibold text-cyan-400 tracking-widest uppercase mb-3">
+              The Difference
+            </p>
+            <h2 className="text-4xl md:text-5xl font-black text-foreground">
+              Why <span className="gradient-text-cyan">Kinetic RAG?</span>
+            </h2>
+          </div>
 
-          <div className="p-8 glass rounded-2xl entrance-fade">
-            <div className="space-y-4">
-              {architectureSteps.map((item, idx) => (
-                <div key={idx} className="flex items-center gap-4 group">
-                  <div className="w-12 h-12 rounded-lg bg-purple-600/20 border border-purple-500/30 flex items-center justify-center flex-shrink-0 glow-cyan-sm group-hover:glow-cyan transition-all duration-300 text-lg">
-                    {item.icon}
+          {/* Column labels */}
+          <div className="glass-premium rounded-2xl overflow-hidden">
+            <div className="grid grid-cols-5 border-b border-border/30 px-6 py-4">
+              <div className="text-sm font-semibold text-muted-foreground col-span-1">
+                Feature
+              </div>
+              {[
+                { name: "Traditional BI", color: "#8a9bc0" },
+                { name: "SQL Queries", color: "#8a9bc0" },
+                { name: "Normal RAG", color: "#8a9bc0" },
+                { name: "Kinetic RAG", color: "#06f8ff" },
+              ].map((col, i) => (
+                <div
+                  key={i}
+                  className="text-center text-xs font-semibold"
+                  style={{ color: col.color }}
+                >
+                  {col.name}
+                </div>
+              ))}
+            </div>
+
+            {comparisonRows.map((row, ri) => (
+              <div
+                key={ri}
+                className="grid grid-cols-5 px-6 py-5 border-b border-border/20 hover:bg-white/[0.02] transition-colors"
+              >
+                <div className="text-sm font-medium text-foreground flex items-center">
+                  {row.feature}
+                </div>
+                {[
+                  {
+                    score: row.scores.traditional,
+                    color: "#8a9bc0",
+                    isKinetic: false,
+                  },
+                  {
+                    score: row.scores.sql,
+                    color: "#8a9bc0",
+                    isKinetic: false,
+                  },
+                  {
+                    score: row.scores.rag,
+                    color: "#8a9bc0",
+                    isKinetic: false,
+                  },
+                  {
+                    score: row.scores.kinetic,
+                    color: "#06f8ff",
+                    isKinetic: true,
+                  },
+                ].map((cell, ci) => (
+                  <div key={ci} className="px-3 flex items-center justify-center">
+                    {cell.score === 0 ? (
+                      <XCircle className="w-4 h-4 text-red-500/40" />
+                    ) : cell.score === 1 ? (
+                      <CheckCircle
+                        className="w-4 h-4"
+                        style={{
+                          color: cell.isKinetic ? "#06f8ff" : "#8a9bc0",
+                          filter: cell.isKinetic ? "drop-shadow(0 0 6px #06f8ff80)" : "none",
+                        }}
+                      />
+                    ) : (
+                      <div className="w-full">
+                        <ScoreBar
+                          label=""
+                          score={cell.score}
+                          color={cell.color}
+                          visible={comparisonReveal.visible}
+                          delay={ri * 100 + ci * 50}
+                        />
+                      </div>
+                    )}
                   </div>
-                  <div className="flex-1">
-                    <p className="font-semibold text-cyan-400">{item.label}</p>
-                    <p className="text-sm text-muted-foreground">{item.desc}</p>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── ARCHITECTURE SECTION ─────────────────────────────────────────── */}
+      <section className="relative py-24 px-4" style={{ zIndex: 1 }}>
+        <div ref={archReveal.ref} className="max-w-5xl mx-auto">
+          <div className="text-center mb-16">
+            <p className="text-xs font-semibold text-purple-400 tracking-widest uppercase mb-3">
+              Under the Hood
+            </p>
+            <h2 className="text-4xl md:text-5xl font-black text-foreground">
+              System <span className="gradient-text-aurora">Architecture</span>
+            </h2>
+          </div>
+
+          <div
+            className="glass-premium rounded-2xl p-8"
+            style={{
+              opacity: archReveal.visible ? 1 : 0,
+              transform: archReveal.visible ? "translateY(0)" : "translateY(32px)",
+              transition: "opacity 0.7s ease, transform 0.7s ease",
+            }}
+          >
+            <PipelineGraph activeNode={activeNode} />
+            <div className="mt-8 grid md:grid-cols-3 gap-4">
+              {[
+                {
+                  title: "Retrieval Layer",
+                  desc: "Vector similarity search finds the most relevant schema context, business rules, and example queries",
+                  color: "#06f8ff",
+                },
+                {
+                  title: "Generation Layer",
+                  desc: "LLM synthesizes context into precise, optimized SQL with full reasoning chain transparency",
+                  color: "#a855f7",
+                },
+                {
+                  title: "Execution Layer",
+                  desc: "Results are validated, formatted, and visualized in real-time with export capabilities",
+                  color: "#818cf8",
+                },
+              ].map((card, i) => (
+                <div
+                  key={i}
+                  className="p-4 rounded-xl"
+                  style={{
+                    background: `${card.color}08`,
+                    border: `1px solid ${card.color}20`,
+                    opacity: archReveal.visible ? 1 : 0,
+                    transform: archReveal.visible ? "translateY(0)" : "translateY(16px)",
+                    transition: `opacity 0.5s ease ${200 + i * 120}ms, transform 0.5s ease ${200 + i * 120}ms`,
+                  }}
+                >
+                  <div
+                    className="text-xs font-bold mb-2"
+                    style={{ color: card.color }}
+                  >
+                    {card.title}
                   </div>
-                  {idx < architectureSteps.length - 1 && (
-                    <div className="text-cyan-400/30 group-hover:text-cyan-400/60 transition-colors text-2xl animate-bounce">
-                      ↓
-                    </div>
-                  )}
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {card.desc}
+                  </p>
                 </div>
               ))}
             </div>
@@ -302,28 +839,106 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Final CTA Section */}
-      <section className="relative py-24 px-4">
-        <div className="max-w-2xl mx-auto text-center entrance-fade">
-          <h2 className="text-4xl md:text-5xl font-bold mb-6">Ready to Transform Your Data?</h2>
-          <p className="text-lg text-muted-foreground mb-8">Start querying your database with natural language in seconds.</p>
-          <Button
-            onClick={handleLaunchWorkspace}
-            size="lg"
-            className="bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white border-0 shadow-soft-lg glow-cyan group"
-          >
-            Launch AI Workspace
-            <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </Button>
+      {/* ── FINAL CTA ────────────────────────────────────────────────────── */}
+      <section className="relative py-32 px-4" style={{ zIndex: 1 }}>
+        {/* Radial glow burst behind CTA */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              "radial-gradient(ellipse 60% 50% at 50% 50%, rgba(124,58,237,0.15), transparent 70%)",
+          }}
+        />
+
+        <div
+          ref={ctaReveal.ref}
+          className="max-w-2xl mx-auto text-center"
+          style={{
+            opacity: ctaReveal.visible ? 1 : 0,
+            transform: ctaReveal.visible ? "translateY(0)" : "translateY(24px)",
+            transition: "opacity 0.7s ease, transform 0.7s ease",
+          }}
+        >
+          <div className="mb-3 inline-flex items-center gap-2 px-3 py-1 rounded-full glass text-xs text-cyan-400 font-medium tracking-wide">
+            <Sparkles className="w-3 h-3" />
+            No SQL Knowledge Required
+          </div>
+
+          <TypewriterHeading
+            text="Ready to Transform Your Data?"
+            mode="scramble"
+            tag="h2"
+            delay={400}
+            className="text-4xl md:text-5xl font-black mb-5 text-foreground"
+          />
+
+          <p className="text-lg text-muted-foreground mb-10 leading-relaxed">
+            Start querying your database with natural language in seconds.
+            <br />
+            No setup, no SQL, no limits.
+          </p>
+
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <MagneticButton
+              onClick={goToWorkspace}
+              className="px-10 py-4 text-base font-bold rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-violet-700 text-white glow-purple"
+            >
+              <Rocket className="w-5 h-5" />
+              Launch AI Workspace
+            </MagneticButton>
+          </div>
+
+          {/* Feature pills */}
+          <div className="flex flex-wrap justify-center gap-3 mt-10">
+            {[
+              "✓ Instant setup",
+              "✓ No SQL needed",
+              "✓ Auto schema learning",
+              "✓ Real-time results",
+            ].map((item, i) => (
+              <span
+                key={i}
+                className="text-xs px-3 py-1.5 rounded-full"
+                style={{
+                  background: "rgba(6,248,255,0.07)",
+                  border: "1px solid rgba(6,248,255,0.15)",
+                  color: "rgba(6,248,255,0.8)",
+                }}
+              >
+                {item}
+              </span>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="relative border-t border-border/50 py-8 px-4">
-        <div className="max-w-6xl mx-auto text-center text-sm text-muted-foreground">
-          <p>© 2026 Kinetic RAG. All rights reserved.</p>
+      {/* ── FOOTER ───────────────────────────────────────────────────────── */}
+      <footer className="relative border-t py-10 px-4" style={{ zIndex: 1, borderColor: "rgba(6,248,255,0.08)" }}>
+        {/* Gradient line */}
+        <div
+          className="absolute top-0 left-0 right-0 h-px"
+          style={{
+            background: "linear-gradient(90deg, transparent, rgba(6,248,255,0.3), rgba(124,58,237,0.3), transparent)",
+          }}
+        />
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-cyan-400" />
+            <span className="text-sm font-semibold text-foreground">
+              Kinetic RAG
+            </span>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            © 2026 Kinetic RAG. AI-Powered Database Intelligence.
+          </p>
+          <div className="flex gap-4 text-xs text-muted-foreground">
+            <a href="#" className="hover:text-cyan-400 transition-colors">Privacy</a>
+            <a href="#" className="hover:text-cyan-400 transition-colors">Docs</a>
+            <a href="#" className="hover:text-cyan-400 transition-colors">GitHub</a>
+          </div>
         </div>
       </footer>
+      </div>
     </div>
   );
 }

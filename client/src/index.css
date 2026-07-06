@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 
@@ -44,29 +45,30 @@
 
 :root {
   /* Kinetic RAG Color Palette - Dark Theme */
-  --color-black: #0a0e27;
-  --color-deep-blue: #1a2847;
-  --color-purple: #6d28d9;
+  --color-black: #050818;
+  --color-deep-blue: #0d1b3e;
+  --color-purple: #7c3aed;
   --color-cyan: #00d9ff;
   --color-cyan-light: #06f8ff;
-  
+  --color-magenta: #e040fb;
+
   /* Primary colors */
   --primary: var(--color-purple);
   --primary-foreground: #f0f9ff;
   --sidebar-primary: var(--color-purple);
   --sidebar-primary-foreground: #f0f9ff;
-  
+
   /* Chart colors - cyan/purple gradient */
   --chart-1: #06f8ff;
-  --chart-2: #6d28d9;
-  --chart-3: #8b5cf6;
-  --chart-4: #a78bfa;
-  --chart-5: #c4b5fd;
-  
+  --chart-2: #7c3aed;
+  --chart-3: #a855f7;
+  --chart-4: #c084fc;
+  --chart-5: #e879f9;
+
   /* Radius */
-  --radius: 0.65rem;
-  
-  /* Light theme defaults (not used, but kept for compatibility) */
+  --radius: 0.75rem;
+
+  /* Light theme defaults */
   --background: oklch(1 0 0);
   --foreground: oklch(0.235 0.015 65);
   --card: oklch(1 0 0);
@@ -93,52 +95,52 @@
 }
 
 .dark {
-  /* Kinetic RAG Dark Theme - Black/Deep Blue/Purple/Cyan */
+  /* Kinetic RAG Dark Theme — Deep Space / Nebula */
   --primary: var(--color-purple);
   --primary-foreground: #f0f9ff;
   --sidebar-primary: var(--color-purple);
   --sidebar-primary-foreground: #f0f9ff;
-  
+
   /* Dark backgrounds */
-  --background: #0a0e27;
-  --foreground: #e0e7ff;
-  --card: #1a2847;
-  --card-foreground: #e0e7ff;
-  --popover: #1a2847;
-  --popover-foreground: #e0e7ff;
-  
+  --background: #050818;
+  --foreground: #e8eeff;
+  --card: #0d1b3e;
+  --card-foreground: #e8eeff;
+  --popover: #0d1b3e;
+  --popover-foreground: #e8eeff;
+
   /* Secondary colors */
-  --secondary: #2d3e5f;
-  --secondary-foreground: #c7d2e8;
-  --muted: #3d4f6f;
-  --muted-foreground: #a0adc7;
-  
-  /* Accent - cyan */
+  --secondary: #1a2d5a;
+  --secondary-foreground: #bdc8e8;
+  --muted: #1f3266;
+  --muted-foreground: #8a9bc0;
+
+  /* Accent - electric cyan */
   --accent: #06f8ff;
-  --accent-foreground: #0a0e27;
-  
+  --accent-foreground: #050818;
+
   /* Destructive */
   --destructive: #ff4444;
-  --destructive-foreground: #0a0e27;
-  
+  --destructive-foreground: #050818;
+
   /* Border and input */
-  --border: rgba(6, 248, 255, 0.1);
+  --border: rgba(6, 248, 255, 0.12);
   --input: rgba(6, 248, 255, 0.08);
   --ring: #06f8ff;
-  
+
   /* Chart colors */
   --chart-1: #06f8ff;
-  --chart-2: #6d28d9;
-  --chart-3: #8b5cf6;
-  --chart-4: #a78bfa;
-  --chart-5: #c4b5fd;
-  
+  --chart-2: #7c3aed;
+  --chart-3: #a855f7;
+  --chart-4: #c084fc;
+  --chart-5: #e879f9;
+
   /* Sidebar */
-  --sidebar: #1a2847;
-  --sidebar-foreground: #e0e7ff;
+  --sidebar: #0d1b3e;
+  --sidebar-foreground: #e8eeff;
   --sidebar-accent: #06f8ff;
-  --sidebar-accent-foreground: #0a0e27;
-  --sidebar-border: rgba(6, 248, 255, 0.1);
+  --sidebar-accent-foreground: #050818;
+  --sidebar-border: rgba(6, 248, 255, 0.12);
   --sidebar-ring: #06f8ff;
 }
 
@@ -146,20 +148,22 @@
   * {
     @apply border-border outline-ring/50;
   }
-  
+
   html {
-    font-family: 'Inter', sans-serif;
+    font-family: "Outfit", sans-serif;
+    scroll-behavior: smooth;
   }
-  
+
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
-  
-  code, pre {
-    font-family: 'JetBrains Mono', monospace;
+
+  code,
+  pre {
+    font-family: "JetBrains Mono", monospace;
   }
-  
+
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
   [type="button"]:not(:disabled),
@@ -171,37 +175,25 @@
   input[type="radio"]:not(:disabled) {
     @apply cursor-pointer;
   }
-  
-  /* Smooth transitions */
-  button, a, [role="button"] {
-    transition: all 160ms cubic-bezier(0.23, 1, 0.32, 1);
+
+  button,
+  a,
+  [role="button"] {
+    transition: all 180ms cubic-bezier(0.23, 1, 0.32, 1);
   }
-  
-  /* Selection color */
+
   ::selection {
-    @apply bg-accent text-accent-foreground;
+    background: rgba(6, 248, 255, 0.25);
+    color: #e8eeff;
   }
 }
 
 @layer components {
-  /**
-   * Custom container utility that centers content and adds responsive padding.
-   *
-   * This overrides Tailwind's default container behavior to:
-   * - Auto-center content (mx-auto)
-   * - Add responsive horizontal padding
-   * - Set max-width for large screens
-   *
-   * Usage: <div className="container">...</div>
-   *
-   * For custom widths, use max-w-* utilities directly:
-   * <div className="max-w-6xl mx-auto px-4">...</div>
-   */
   .container {
     width: 100%;
     margin-left: auto;
     margin-right: auto;
-    padding-left: 1rem; /* 16px - mobile padding */
+    padding-left: 1rem;
     padding-right: 1rem;
   }
 
@@ -212,83 +204,470 @@
 
   @media (min-width: 640px) {
     .container {
-      padding-left: 1.5rem; /* 24px - tablet padding */
+      padding-left: 1.5rem;
       padding-right: 1.5rem;
     }
   }
 
   @media (min-width: 1024px) {
     .container {
-      padding-left: 2rem; /* 32px - desktop padding */
+      padding-left: 2rem;
       padding-right: 2rem;
-      max-width: 1280px; /* Standard content width */
+      max-width: 1280px;
     }
   }
-  
-  /* Glassmorphism effect */
+
+  /* ============================================
+     GLASSMORPHISM
+  ============================================ */
   .glass {
-    background: rgba(26, 40, 71, 0.5);
-    backdrop-filter: blur(10px);
+    background: rgba(13, 27, 62, 0.55);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
     border: 1px solid rgba(6, 248, 255, 0.1);
   }
-  
+
   .glass-light {
-    background: rgba(26, 40, 71, 0.3);
-    backdrop-filter: blur(8px);
+    background: rgba(13, 27, 62, 0.35);
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
     border: 1px solid rgba(6, 248, 255, 0.08);
   }
-  
-  /* Cyan glow effect */
+
+  .glass-premium {
+    background: rgba(13, 27, 62, 0.4);
+    backdrop-filter: blur(20px) saturate(200%);
+    -webkit-backdrop-filter: blur(20px) saturate(200%);
+    border: 1px solid rgba(6, 248, 255, 0.15);
+    box-shadow:
+      0 0 0 0.5px rgba(6, 248, 255, 0.05) inset,
+      0 20px 60px rgba(0, 0, 0, 0.5);
+  }
+
+  /* ============================================
+     GLOW EFFECTS
+  ============================================ */
   .glow-cyan {
-    box-shadow: 0 0 20px rgba(6, 248, 255, 0.3);
+    box-shadow:
+      0 0 20px rgba(6, 248, 255, 0.35),
+      0 0 60px rgba(6, 248, 255, 0.15);
   }
-  
+
   .glow-cyan-sm {
-    box-shadow: 0 0 10px rgba(6, 248, 255, 0.2);
+    box-shadow: 0 0 12px rgba(6, 248, 255, 0.25);
   }
-  
-  /* Pulsing cyan glow for AI activity */
+
+  .glow-purple {
+    box-shadow:
+      0 0 20px rgba(124, 58, 237, 0.4),
+      0 0 60px rgba(124, 58, 237, 0.15);
+  }
+
+  .glow-magenta {
+    box-shadow:
+      0 0 20px rgba(224, 64, 251, 0.35),
+      0 0 60px rgba(224, 64, 251, 0.12);
+  }
+
+  .glow-text-cyan {
+    text-shadow:
+      0 0 20px rgba(6, 248, 255, 0.8),
+      0 0 40px rgba(6, 248, 255, 0.4);
+  }
+
+  /* ============================================
+     AURORA BACKGROUND ANIMATION
+  ============================================ */
+  .aurora-bg {
+    background: linear-gradient(
+      135deg,
+      #050818 0%,
+      #0d1b47 20%,
+      #1a0a3d 40%,
+      #0a2730 60%,
+      #0a1040 80%,
+      #050818 100%
+    );
+    background-size: 400% 400%;
+    animation: aurora-shift 12s ease-in-out infinite;
+  }
+
+  @keyframes aurora-shift {
+    0% {
+      background-position: 0% 50%;
+    }
+    25% {
+      background-position: 50% 0%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+    75% {
+      background-position: 50% 100%;
+    }
+    100% {
+      background-position: 0% 50%;
+    }
+  }
+
+  /* ============================================
+     PULSING EFFECTS
+  ============================================ */
   .pulse-cyan {
     animation: pulse-cyan 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
-  
+
   @keyframes pulse-cyan {
-    0%, 100% {
+    0%,
+    100% {
       box-shadow: 0 0 10px rgba(6, 248, 255, 0.2);
     }
     50% {
-      box-shadow: 0 0 30px rgba(6, 248, 255, 0.4);
+      box-shadow:
+        0 0 30px rgba(6, 248, 255, 0.5),
+        0 0 60px rgba(6, 248, 255, 0.2);
     }
   }
-  
-  /* Smooth entrance animation */
+
+  .pulse-ring {
+    animation: pulse-ring 2s ease-out infinite;
+  }
+
+  @keyframes pulse-ring {
+    0% {
+      transform: scale(1);
+      opacity: 0.6;
+    }
+    100% {
+      transform: scale(1.6);
+      opacity: 0;
+    }
+  }
+
+  /* ============================================
+     ENTRANCE / SCROLL ANIMATIONS
+  ============================================ */
   .entrance-fade {
-    animation: entrance-fade 300ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+    animation: entrance-fade 400ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
     opacity: 0;
   }
-  
+
   @keyframes entrance-fade {
     from {
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(12px);
     }
     to {
       opacity: 1;
       transform: translateY(0);
     }
   }
-  
-  /* Button press effect */
+
+  .entrance-scale {
+    animation: entrance-scale 500ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+    opacity: 0;
+  }
+
+  @keyframes entrance-scale {
+    from {
+      opacity: 0;
+      transform: scale(0.92) translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+
+  /* ============================================
+     SHIMMER / SCAN-LINE EFFECTS
+  ============================================ */
+  .shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .shimmer::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(6, 248, 255, 0.08),
+      transparent
+    );
+    animation: shimmer-sweep 3s ease-in-out infinite;
+  }
+
+  @keyframes shimmer-sweep {
+    0% {
+      left: -60%;
+    }
+    100% {
+      left: 160%;
+    }
+  }
+
+  .scanline {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .scanline::before {
+    content: "";
+    position: absolute;
+    top: -100%;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(6, 248, 255, 0.4),
+      transparent
+    );
+    animation: scanline-move 4s linear infinite;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  @keyframes scanline-move {
+    0% {
+      top: -2px;
+    }
+    100% {
+      top: 100%;
+    }
+  }
+
+  /* ============================================
+     HOLOGRAPHIC CARD
+  ============================================ */
+  .holo-card {
+    transform-style: preserve-3d;
+    transition:
+      transform 0.12s ease,
+      box-shadow 0.12s ease,
+      border-color 0.12s ease;
+    will-change: transform;
+  }
+
+  .holo-card:hover {
+    border-color: rgba(6, 248, 255, 0.3) !important;
+    box-shadow:
+      0 0 30px rgba(6, 248, 255, 0.12),
+      0 30px 60px rgba(0, 0, 0, 0.4);
+  }
+
+  /* ============================================
+     GRADIENT TEXT
+  ============================================ */
+  .gradient-text-cyan {
+    background: linear-gradient(
+      135deg,
+      #06f8ff 0%,
+      #a855f7 50%,
+      #06f8ff 100%
+    );
+    background-size: 200% 200%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: gradient-pan 4s ease infinite;
+  }
+
+  .gradient-text-aurora {
+    background: linear-gradient(
+      135deg,
+      #06f8ff 0%,
+      #a5b4fc 40%,
+      #818cf8 70%,
+      #06f8ff 100%
+    );
+    background-size: 300% 300%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: gradient-pan 6s ease infinite;
+  }
+
+  @keyframes gradient-pan {
+    0% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+    100% {
+      background-position: 0% 50%;
+    }
+  }
+
+  /* ============================================
+     PIPELINE / NODE ANIMATIONS
+  ============================================ */
+  .pipeline-dot {
+    animation: pipeline-travel 2s linear infinite;
+  }
+
+  @keyframes pipeline-travel {
+    0% {
+      stroke-dashoffset: 100;
+    }
+    100% {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .node-active {
+    animation: node-pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes node-pulse {
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 0 rgba(6, 248, 255, 0.4),
+        0 0 20px rgba(6, 248, 255, 0.3);
+    }
+    50% {
+      box-shadow:
+        0 0 0 8px rgba(6, 248, 255, 0),
+        0 0 30px rgba(6, 248, 255, 0.5);
+    }
+  }
+
+  /* ============================================
+     STATUS INDICATORS
+  ============================================ */
+  .status-dot-online {
+    animation: status-blink 2s ease-in-out infinite;
+  }
+
+  @keyframes status-blink {
+    0%,
+    100% {
+      opacity: 1;
+      box-shadow: 0 0 6px #22c55e;
+    }
+    50% {
+      opacity: 0.6;
+      box-shadow: 0 0 12px #22c55e;
+    }
+  }
+
+  /* ============================================
+     FLOATING ANIMATION
+  ============================================ */
+  .float {
+    animation: float 4s ease-in-out infinite;
+  }
+
+  .float-delayed {
+    animation: float 4s ease-in-out 2s infinite;
+  }
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+
+  /* ============================================
+     SCORE BAR (Comparison Section)
+  ============================================ */
+  .score-bar-fill {
+    animation: score-fill 1.2s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+    width: 0;
+  }
+
+  @keyframes score-fill {
+    to {
+      width: var(--score-width);
+    }
+  }
+
+  /* ============================================
+     GRID TEXTURE
+  ============================================ */
+  .grid-texture {
+    background-image:
+      linear-gradient(rgba(6, 248, 255, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(6, 248, 255, 0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+
+  /* ============================================
+     INTERACTIVE BUTTON EFFECTS
+  ============================================ */
   button:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: scale(0.96);
   }
-  
-  /* Soft shadow */
+
   .shadow-soft {
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
   }
-  
+
   .shadow-soft-lg {
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  }
+
+  /* ============================================
+     CURSOR BLINK (Typewriter)
+  ============================================ */
+  .cursor-blink {
+    display: inline-block;
+    width: 3px;
+    background: #06f8ff;
+    margin-left: 2px;
+    animation: cursor-blink 1s step-end infinite;
+  }
+
+  @keyframes cursor-blink {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0;
+    }
+  }
+
+  /* ============================================
+     HEXAGON NODE SHAPES
+  ============================================ */
+  .hex-node {
+    clip-path: polygon(
+      50% 0%,
+      93% 25%,
+      93% 75%,
+      50% 100%,
+      7% 75%,
+      7% 25%
+    );
+  }
+
+  /* ============================================
+     SCROLL REVEAL HELPERS
+  ============================================ */
+  .reveal-hidden {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+      opacity 0.6s ease,
+      transform 0.6s ease;
+  }
+
+  .reveal-visible {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
