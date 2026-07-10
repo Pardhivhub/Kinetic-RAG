@@ -31,12 +31,20 @@ export function SearchableSchemaTree({
 
     // Find all matching items and their parents
     items.forEach((item) => {
-      if (item.name.toLowerCase().includes(query)) {
+      const itemName = item.name || "";
+      if (itemName.toLowerCase().includes(query)) {
         matchingIds.add(item.id);
         // Add parent to matching set
         if (item.parentId) {
           matchingIds.add(item.parentId);
         }
+      }
+    });
+
+    // Add all children of matching tables
+    items.forEach((item) => {
+      if (item.parentId && matchingIds.has(item.parentId)) {
+        matchingIds.add(item.id);
       }
     });
 
@@ -66,7 +74,7 @@ export function SearchableSchemaTree({
                   onClick={() => onToggle(table.id)}
                   className="w-full flex items-center gap-2 p-2 rounded hover:bg-card/50 transition-colors text-sm entrance-fade"
                 >
-                  {table.expanded ? (
+                  {table.expanded || searchQuery.trim() !== "" ? (
                     <ChevronDown className="w-3 h-3 text-cyan-400" />
                   ) : (
                     <ChevronRight className="w-3 h-3 text-cyan-400" />
@@ -75,7 +83,7 @@ export function SearchableSchemaTree({
                   <span>{table.name}</span>
                 </button>
 
-                {table.expanded && (
+                {(table.expanded || searchQuery.trim() !== "") && (
                   <div className="ml-4 space-y-1">
                     {filteredItems
                       .filter((item) => item.parentId === table.id)

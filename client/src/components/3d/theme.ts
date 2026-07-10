@@ -1,54 +1,60 @@
 import * as THREE from "three";
 
 export const COLORS = {
-  cyan: "#06f8ff",
-  purple: "#818cf8",
-  magenta: "#d946ef",
-  darkBlue: "#050818",
-  platform: "#03040a",
-  glass: "rgba(255, 255, 255, 0.1)",
-  grid: "rgba(6, 248, 255, 0.2)",
+  emerald: "#00F59D",
+  emeraldDark: "#00B86B",
+  emeraldDeep: "#007A45",
+  graphite: "#1A1A1A",
+  matteBlack: "#0A0A0A",
+  pureBlack: "#000000",
+  white: "#FFFFFF",
+  glass: "rgba(255, 255, 255, 0.08)",
+  grid: "rgba(0, 245, 157, 0.15)",
+  ring: "rgba(0, 245, 157, 0.3)",
+  platform: "#050505",
+  cyan: "#00F59D",
+  purple: "#00B86B",
+  magenta: "#007A45",
+  darkBlue: "#0A0A0A",
 };
 
-// Advanced glowing material for neon elements (rings, cores)
-// Needs high emissive intensity to trigger Bloom post-processing
 export const getGlowMaterial = (color: string, intensity = 4) =>
   new THREE.MeshStandardMaterial({
     color: "#000000",
     emissive: color,
     emissiveIntensity: intensity,
-    toneMapped: false, // Don't tone map emissive materials for better bloom
+    toneMapped: false,
     transparent: true,
     opacity: 0.9,
   });
 
-// Premium Glassmorphism material (Apple Vision Pro style)
-export const getGlassMaterial = (opacity = 1) =>
+export const getGlassMaterial = (opacity = 0.6) =>
   new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
-    transmission: 1, // Full transmission for glass
+    transmission: 0.9,
     opacity: opacity,
     metalness: 0,
-    roughness: 0.1, // Slightly frosted
-    ior: 1.5, // Index of Refraction for glass
-    thickness: 0.5, // Volume thickness for refraction
+    roughness: 0.1,
+    ior: 1.5,
+    thickness: 0.5,
     specularIntensity: 1,
-    specularColor: new THREE.Color(0xffffff),
+    specularColor: new THREE.Color(COLORS.emerald),
     envMapIntensity: 1,
     transparent: true,
     side: THREE.DoubleSide,
-    depthWrite: false, // Prevents z-fighting with glass objects
+    depthWrite: false,
   });
 
-// Dark sleek glass for the platform
-export const getPlatformGlassMaterial = () =>
+export const getPlatformMaterial = () =>
   new THREE.MeshPhysicalMaterial({
-    color: COLORS.darkBlue,
-    transmission: 0.8,
-    opacity: 1,
-    metalness: 0.8,
-    roughness: 0.2,
+    color: COLORS.platform,
+    transmission: 0.3,
+    opacity: 0.9,
+    metalness: 0.9,
+    roughness: 0.3,
     ior: 1.5,
     thickness: 1,
     transparent: true,
   });
+
+export const getPlatformGlassMaterial = getPlatformMaterial;

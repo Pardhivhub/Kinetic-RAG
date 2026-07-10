@@ -6,13 +6,36 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Landing from "./pages/Landing";
 import Workspace from "./pages/Workspace";
+import { AppShell } from "./components/AppShell";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
-      <Route path={"//"} component={Landing} />
-      <Route path={"/workspace"} component={Workspace} />
+      <Route path={"/"} component={Landing} />
+      <Route path={"/workspace"}>
+        {() => {
+          window.location.href = "/app/chat";
+          return null;
+        }}
+      </Route>
+      
+      {/* App Routes wrapped in Shell */}
+      <Route path="/app/:rest*">
+        <AppShell>
+          <Switch>
+            <Route path="/app/chat" component={Workspace} />
+            <Route path="/app/dashboards">
+              <div className="flex-1 flex items-center justify-center text-muted-foreground">Dashboards coming soon...</div>
+            </Route>
+            <Route path="/app/settings">
+              <div className="flex-1 flex items-center justify-center text-muted-foreground">Settings coming soon...</div>
+            </Route>
+            <Route component={NotFound} />
+          </Switch>
+        </AppShell>
+      </Route>
+
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />
