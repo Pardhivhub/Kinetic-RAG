@@ -60,7 +60,7 @@ export function RightContextPanel({
                 Extracted Tables
               </h4>
               <div className="space-y-1.5">
-                {(schemaAnalysis
+                {(schemaAnalysis && schemaAnalysis.categories
                   ? schemaAnalysis.categories
                       .map((c: any) => c.table)
                       .filter((v: any, i: any, a: any) => a.indexOf(v) === i)
@@ -79,9 +79,9 @@ export function RightContextPanel({
                     {table}
                   </div>
                 ))}
-                {schemaAnalysis && (
+                {schemaAnalysis && schema && (
                   <div className="text-[10px] text-muted-foreground mt-1 text-right">
-                    +{Math.max(0, schema.filter((i) => i.type === "table").length - 5)} more
+                    +{Math.max(0, schema.filter((i: any) => i.type === "table").length - 5)} more
                   </div>
                 )}
               </div>
@@ -96,7 +96,7 @@ export function RightContextPanel({
                 Connectivity Scores
               </h4>
               <div className="space-y-3">
-                {tableSimilarity.length > 0 ? (
+                {tableSimilarity && tableSimilarity.length > 0 ? (
                   tableSimilarity.map((ts, i) => (
                     <SimilarityBar key={i} label={ts.table} score={ts.score} />
                   ))
@@ -120,15 +120,15 @@ export function RightContextPanel({
                 <div className="text-xs space-y-2 text-muted-foreground">
                   <div>
                     <span className="font-semibold text-cyan-400">Relationships:</span>{" "}
-                    {schemaAnalysis.relationships.length} detected
+                    {schemaAnalysis.relationships?.length || 0} detected
                   </div>
                   <div>
                     <span className="font-semibold text-cyan-400">Time Columns:</span>{" "}
-                    {schemaAnalysis.time_columns.length} found
+                    {schemaAnalysis.time_columns?.length || 0} found
                   </div>
                   <div>
                     <span className="font-semibold text-cyan-400">Categorical Columns:</span>{" "}
-                    {schemaAnalysis.categories.length} found
+                    {schemaAnalysis.categories?.length || 0} found
                   </div>
                 </div>
               </ContextPanelSection>
