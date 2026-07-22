@@ -366,6 +366,12 @@ export default function Workspace() {
             if (dataObj.results) {
               currentResults = Array.isArray(dataObj.results) ? dataObj.results : dataObj.results.rows;
             }
+          } else if (event === "clarification") {
+            currentAnswer = dataObj.question;
+            if (dataObj.suggestions && dataObj.suggestions.length > 0) {
+              const sugText = dataObj.suggestions.map((s: string) => `• ${s}`).join("\n");
+              currentAnswer += `\n\nSuggestions:\n${sugText}`;
+            }
           } else if (event === "error") {
             currentAnswer = `Error: ${dataObj.message || 'Unknown error'}`;
           }
