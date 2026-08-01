@@ -17,6 +17,9 @@ When building or modifying Text-to-SQL RAG bots:
   - Filter Injection: Append `exp.Where` nodes to `exp.Select`.
   - GROUP BY / Aggregations: Check `node.find_ancestor(exp.AggFunc)` before wrapping columns in `exp.Sum`.
 - **Schema Validation Guard:** Before executing any SQL, cross-reference AST column/table references against the connected database schema dictionary. Drop or replace hallucinated columns before database execution.
+- **Table Alias Map Resolution:** When inspecting or mutating AST `exp.Column` nodes, always resolve table alias nodes (`exp.Table.alias` -> `exp.Table.name`, e.g., `w` -> `wastage_records`) against the connected database `schema_info` before checking column validity.
+- **Numeric Aggregate Type Safety Guard:** Never replace an invalid column node located inside `exp.Sum`, `exp.Avg`, or `exp.AggFunc` with a non-numeric (`TEXT`, `VARCHAR`, `CHAR`, `TIMESTAMP`) column. Inspect column data types dynamically from `schema_info` and restrict aggregate replacements to numeric types (`INTEGER`, `REAL`, `FLOAT`, `DOUBLE`, `NUMERIC`).
+- **SELECT Alias Preservation:** Preserve SELECT alias names (`exp.Alias`) referenced in `exp.OrderBy` or `exp.GroupBy` clauses so they are recognized as valid alias identifiers rather than hallucinated database columns.
 
 ### Database-Agnostic Schema Invariant
 - **No Hardcoded Schema Constants:** NEVER hardcode table names, column names, or table-specific column mappings in python logic or AST rewriters.
@@ -31,5 +34,5 @@ When building or modifying Text-to-SQL RAG bots:
 - **Dynamic Entity Removal:** When a user query focuses on a specific dimension (e.g. `shift`), dynamically inspect `schema_info` to prune other entity identifier columns (`machine_id`, `equipment_id`, `sensor_id`, `line_id`) without hardcoding column names.
 - **Dynamic Time Field Resolution:** Always query `schema_info` for the table's active timestamp/date column (`TIMESTAMP`, `DATE`, `TIMESTAMPTZ`, or name containing `time`/`date`) before constructing time-based SQL expressions.
 
-
-
+### Multi-Turn Dialogue & Topic-Shift Shielding
+- **Topic-Shift Detection:** Multi-turn dialogue resolvers must check for standalone question indicators (e.g., "which machine", "show all", "list all", "total revenue"). When detected, bypass prior conversation date/filter history to prevent historical date constraints (e.g., "June 2026") from bleeding into fresh queries.

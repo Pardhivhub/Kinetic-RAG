@@ -305,6 +305,10 @@ export default function Workspace() {
     };
     setMessages((prev) => [...prev, streamMsg]);
 
+    let currentAnswer = "";
+    let currentSql = "";
+    let currentResults: Record<string, unknown>[] | undefined = undefined;
+
     try {
       const response = await fetch("http://localhost:8000/chat", {
         method: "POST",
@@ -319,10 +323,6 @@ export default function Workspace() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder("utf-8");
       let partialData = "";
-
-      let currentAnswer = "";
-      let currentSql = "";
-      let currentResults: Record<string, unknown>[] | undefined = undefined;
 
       while (true) {
         const { value, done } = await reader.read();
@@ -390,12 +390,12 @@ export default function Workspace() {
       setMessages(prev => prev.map(msg => 
         msg.id === assistantId ? { ...msg, isStreaming: false } : msg
       ));
-    } catch (err) {
+    } catch (err: any) {
       console.error("Chat error:", err);
       setMessages(prev => prev.map(msg => 
         msg.id === assistantId ? { 
           ...msg, 
-          content: "Sorry, I could not connect to the backend server.", 
+          content: currentAnswer || `Connection Error: ${err?.message || 'Unable to reach backend at http://localhost:8000. Please ensure python server is running.'}`, 
           isStreaming: false 
         } : msg
       ));
