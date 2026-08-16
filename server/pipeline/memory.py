@@ -7,7 +7,7 @@ it preserves the query as standalone and prevents old topic context (like "June 
 """
 import re
 from typing import Dict, List, Tuple, Optional
-from langchain.memory import ConversationBufferMemory
+from langchain_classic.memory import ConversationBufferMemory
 from langchain_core.messages import HumanMessage, AIMessage
 from langchain_ollama import ChatOllama
 from langchain_core.prompts import ChatPromptTemplate
@@ -100,7 +100,10 @@ def resolve_query(
             ("system",
              "You are a query resolver. Given a conversation history and a new user message, "
              "rewrite the new message as ONE complete, standalone question ONLY if it is a follow-up. "
-             "Do NOT add old date or filter constraints if the user is asking a new question. Output ONLY the resolved question."),
+             "Do NOT add old date or filter constraints if the user is asking a new question. "
+             "Do NOT add verbose words like 'What are the details of' or 'Show all columns associated with'. "
+             "Keep the resolved question simple, using exact table or entity names from the previous query (e.g. rewrite 'only active ones' after 'Show all machines' to 'Show all active machines'). "
+             "Output ONLY the resolved question. No explanation."),
             ("human",
              "CONVERSATION HISTORY:\n{history}\n\nNEW MESSAGE: {query}\n\nRESOLVED STANDALONE QUESTION:"),
         ])

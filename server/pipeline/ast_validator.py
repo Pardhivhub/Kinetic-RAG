@@ -1,51 +1,80 @@
 """
-pipeline/ast_validator.py — sqlglot AST-based SQL validation & type-aware column replacement.
-
-Per AGENTS.md:
-- NEVER use regex or string replacement to modify SQL.
-- Traverse AST Column and Table nodes.
-- Preserve SELECT aliases (e.g. AS total_wastage) referenced in ORDER BY or GROUP BY.
-- Resolve table aliases (e.g. 'w' -> 'wastage_records') to inspect real table schema.
-- Type Safety Guard: Never replace a column inside SUM() or AVG() aggregate function
-  with a TEXT or VARCHAR column. Ensure aggregate targets numeric columns only.
+pipeline/ast_validator.py — sqlglot AST-based SQL validation, security blocks, and type-aware column replacement.
 """
 from typing import Dict, Any, List, Optional
 import sqlglot
 from sqlglot import exp
 from rapidfuzz import process, fuzz
 
-DOMAIN_SYNONYMS = {
-    "wastage": ["unaccounted_downtime", "rejection_quantity", "scrap_quantity", "wastage_amount", "wastage_qty"],
-    "waste": ["unaccounted_downtime", "rejection_quantity", "wastage_amount"],
-    "downtime": ["unaccounted_downtime", "total_stop_time", "downtime_hours"],
-    "rejection": ["rejection_quantity"],
-    "production": ["production_quantity", "actual_production_quantity"],
-}
+class SecurityViolation(Exception):
+    pass
 
 NUMERIC_TYPE_KEYWORDS = {"int", "real", "float", "double", "num", "decimal", "numeric", "bigint", "smallint"}
 
+BLOCKED_NODES = (
+    exp.Drop, exp.Create, exp.Insert, exp.Update, exp.Delete, exp.Alter,
+    exp.TruncateTable, exp.Command, exp.Transaction
+)
 
 def _is_numeric_type(col_type: str) -> bool:
     """Returns True if the column data type is numeric."""
     ctype = col_type.lower()
     return any(k in ctype for k in NUMERIC_TYPE_KEYWORDS)
 
+def inject_limit(tree: exp.Expression, max_rows: int = 500) -> None:
+    """Injects a LIMIT N safety guard onto the top-level Select/Union expression."""
+    if isinstance(tree, exp.Select):
+        limit_node = tree.args.get("limit")
+        if limit_node:
+            try:
+                existing_limit = int(limit_node.expression.name)
+                if existing_limit > max_rows:
+                    limit_node.set("this", exp.Literal.number(max_rows))
+            except Exception:
+                pass
+        else:
+            tree.set("limit", exp.Limit(expression=exp.Literal.number(max_rows)))
+    elif isinstance(tree, exp.Union):
+        limit_node = tree.args.get("limit")
+        if limit_node:
+            try:
+                existing_limit = int(limit_node.expression.name)
+                if existing_limit > max_rows:
+                    limit_node.set("this", exp.Literal.number(max_rows))
+            except Exception:
+                pass
+        else:
+            tree.set("limit", exp.Limit(expression=exp.Literal.number(max_rows)))
 
 def validate_and_fix_sql(
     raw_sql: str,
     schema_info: Dict[str, Any],
     src_dialect: str = "sqlite",
     dst_dialect: str = "sqlite",
+    max_rows: int = 500
 ) -> str:
     """
-    1. Parse raw_sql into AST
-    2. Build dynamic whitelist of valid table.column pairs and data types from schema_info
-    3. Build Table Alias Map (e.g. 'w' -> 'wastage_records', 'm' -> 'machines')
-    4. Extract SELECT column aliases (e.g. 'total_wastage', 'metric_value')
-    5. Traverse AST Column nodes — if column is invalid, resolve via domain synonyms
-       or fuzzy matching, enforcing numeric column safety inside SUM/AVG aggregations.
-    6. Re-generate SQL in target dialect
+    1. Parses raw_sql into AST
+    2. Enforces Security Guards (blocks DROP, DELETE, ALTER, INSERT, UPDATE, etc.)
+    3. Builds dynamic whitelist of valid table.column pairs and data types from schema_info
+    4. Builds Table Alias Map (e.g. 'w' -> 'wastage_records')
+    5. Extracts SELECT column aliases to preserve them
+    6. Traverses AST Column nodes — if column is invalid, resolves via dynamic fuzzy matching
+       against live schema, enforcing numeric column safety inside SUM/AVG aggregates.
+    7. Injects LIMIT N safety guard
+    8. Re-generates SQL in target dialect
     """
+    try:
+        tree = sqlglot.parse_one(raw_sql, read=src_dialect)
+    except Exception as e:
+        print(f"[ASTValidator] Parse failed: {e}. Returning raw SQL.")
+        return raw_sql
+
+    # 1. Security: Block DDL/DML operations
+    for blocked_type in BLOCKED_NODES:
+        if tree.find(blocked_type):
+            raise SecurityViolation(f"Unauthorized SQL operation detected: {blocked_type.__name__}")
+
     valid_tables: Dict[str, List[str]] = {}
     table_column_types: Dict[str, Dict[str, str]] = {}
     all_columns: List[str] = []
@@ -57,11 +86,16 @@ def validate_and_fix_sql(
         table_column_types[tname] = {c["name"].lower(): str(c.get("type", "")).lower() for c in table.get("columns", [])}
         all_columns.extend(cols)
 
-    try:
-        tree = sqlglot.parse_one(raw_sql, read=src_dialect)
-    except Exception as e:
-        print(f"[ASTValidator] Parse failed: {e}. Returning raw SQL.")
-        return raw_sql
+    # Walk and correct table names dynamically
+    for table_node in tree.find_all(exp.Table):
+        tname = table_node.name.lower() if table_node.name else ""
+        if tname and tname not in valid_tables:
+            # Try fuzzy matching against valid table names in the active schema
+            match = process.extractOne(tname, list(valid_tables.keys()), scorer=fuzz.WRatio)
+            if match and match[1] >= 40:
+                best_table = match[0]
+                print(f"[ASTValidator] Dynamic Table Correction: Replaced invalid table '{tname}' -> '{best_table}'")
+                table_node.set("this", exp.to_identifier(best_table))
 
     # Build Table Alias Map
     alias_map: Dict[str, str] = {}
@@ -106,24 +140,17 @@ def validate_and_fix_sql(
                 if numeric_candidates:
                     candidate_cols = numeric_candidates
 
-            # 1. Check Domain Synonym dictionary
-            if col_name in DOMAIN_SYNONYMS:
-                for syn in DOMAIN_SYNONYMS[col_name]:
-                    if syn in candidate_cols:
-                        best_col = syn
-                        break
-
-            # 2. Try Fuzzy Match against candidates
-            if not best_col and candidate_cols:
+            # Try Fuzzy Match against candidates (no hardcoded synonym dictionaries)
+            if candidate_cols:
                 match = process.extractOne(col_name, candidate_cols, scorer=fuzz.WRatio)
                 if match and match[1] >= 40:
                     best_col = match[0]
 
-            # 3. Fallback: Pick the first non-ID numeric column
+            # Fallback: Pick the first non-ID numeric column
             if not best_col and tbl_types:
                 for c, ctype in tbl_types.items():
                     if c not in ("id", "machine_id", "reason_id", "user_id", "line_id") and not c.endswith("_id"):
-                        if _is_numeric_type(ctype) or c in ("unaccounted_downtime", "rejection_quantity", "production_quantity"):
+                        if _is_numeric_type(ctype):
                             best_col = c
                             break
 
@@ -131,13 +158,15 @@ def validate_and_fix_sql(
                 print(f"[ASTValidator] Type-Safe AST Mutation: Replaced invalid column '{col_node.name}' -> '{best_col}' on table '{real_tbl}' (is_inside_agg={is_inside_agg})")
                 col_node.set("this", exp.to_identifier(best_col))
 
+    # Injects LIMIT N safety guard
+    inject_limit(tree, max_rows)
+
     try:
         final_sql = tree.sql(dialect=dst_dialect)
         return final_sql
     except Exception as e:
         print(f"[ASTValidator] Re-generation failed: {e}. Returning raw SQL.")
         return raw_sql
-
 
 def extract_tables_from_sql(raw_sql: str, dialect: str = "sqlite") -> List[str]:
     """Extract table names referenced in SQL using AST — no regex."""

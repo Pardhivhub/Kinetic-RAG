@@ -4,15 +4,20 @@ state.py — Shared application state: DB engine, schema, rules, ChromaDB collec
 import os
 from typing import Dict, Any, List, Optional
 from sqlalchemy import create_engine, inspect, text
+from pipeline.db_connector import connect_database, introspect, compute_schema_hash, ConnectionInfo
 
 
 class SystemState:
     def __init__(self):
+        self.connections: Dict[str, ConnectionInfo] = {}
+        self.active_connection_id: str = "default"
+        
         self.db_url: Optional[str] = None
         self.engine: Optional[Any] = None
         self.dialect: str = "sqlite"
         self.schema_info: Dict[str, Any] = {"tables": []}
-        self.selected_model: str = "qwen2.5-coder:3b"
+        
+        self.selected_model: str = "llama3.2:3b"
         self.rules: Dict[str, Any] = {"formulas": {}, "relationships": []}
         self.system_prompt: str = (
             "You are Kinetic RAG, a specialized Text-to-SQL AI for industrial and enterprise databases."
@@ -20,15 +25,36 @@ class SystemState:
         self.chroma_collection = None  # set by schema_retriever after connect
         self._init_default_sqlite()
 
+    def get_active(self) -> Optional[ConnectionInfo]:
+        return self.connections.get(self.active_connection_id)
+
+    def switch(self, conn_id: str) -> None:
+        if conn_id not in self.connections:
+            raise ValueError(f"Connection '{conn_id}' is not registered.")
+        self.active_connection_id = conn_id
+        conn_info = self.connections[conn_id]
+        self.db_url = conn_info.db_url
+        self.engine = conn_info.engine
+        self.dialect = conn_info.dialect
+        self.schema_info = conn_info.schema_info
+        self.auto_discover_rules()
+
+    def register(self, db_url: str, conn_id: Optional[str] = None) -> str:
+        if not conn_id:
+            conn_id = f"db_{str(abs(hash(db_url)))[:8]}"
+        conn_info = connect_database(db_url, connection_id=conn_id)
+        self.connections[conn_id] = conn_info
+        return conn_id
+
     # ------------------------------------------------------------------
     def _init_default_sqlite(self):
         db_path = os.path.join(os.path.dirname(__file__), "..", "kinetic_sample.db")
         abs_db_path = os.path.abspath(db_path)
-        self.db_url = f"sqlite:///{abs_db_path}"
-        self.engine = create_engine(self.db_url)
-        self.dialect = "sqlite"
-
-        with self.engine.connect() as conn:
+        default_url = f"sqlite:///{abs_db_path}"
+        
+        # Make sure tables exist
+        temp_engine = create_engine(default_url)
+        with temp_engine.connect() as conn:
             conn.execute(text("""
                 CREATE TABLE IF NOT EXISTS users (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,24 +107,32 @@ class SystemState:
                     ('Desk Lamp','Furniture',39.99,85);
                 """))
                 conn.commit()
-        self.refresh_schema()
+        
+        # Connect and register as default
+        self.register(default_url, "default")
+        self.switch("default")
 
     # ------------------------------------------------------------------
     def refresh_schema(self):
-        if not self.engine:
-            return
+        active = self.get_active()
+        if active and active.engine == self.engine:
+            engine = active.engine
+            dialect = active.dialect
+        else:
+            if not self.engine:
+                return
+            engine = self.engine
+            dialect = self.dialect
         try:
-            inspector = inspect(self.engine)
-            tables = []
-            for tname in inspector.get_table_names():
-                cols = []
-                for col in inspector.get_columns(tname):
-                    cols.append({"name": col["name"], "type": str(col["type"])})
-                tables.append({"name": tname, "columns": cols})
-            self.schema_info = {"tables": tables}
+            schema_info = introspect(engine, dialect)
+            if active and active.engine == self.engine:
+                active.schema_info = schema_info
+                active.schema_hash = compute_schema_hash(schema_info)
+            self.schema_info = schema_info
             self.auto_discover_rules()
         except Exception as e:
             print(f"[Schema Error] {e}")
+
 
     # ------------------------------------------------------------------
     def auto_discover_rules(self):

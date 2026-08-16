@@ -11,6 +11,8 @@ interface RightContextPanelProps {
   schemaAnalysis: any;
   tableSimilarity: { table: string; score: number }[];
   schema: SchemaItem[];
+  metrics?: any;
+  trace?: any[];
 }
 
 export function RightContextPanel({
@@ -19,6 +21,8 @@ export function RightContextPanel({
   schemaAnalysis,
   tableSimilarity,
   schema,
+  metrics,
+  trace,
 }: RightContextPanelProps) {
   return (
     <div
@@ -53,6 +57,108 @@ export function RightContextPanel({
       {!rightPanelCollapsed && (
         <ScrollArea className="flex-1 p-4">
           <div className="space-y-6">
+            {/* Agent Trace */}
+            {trace && trace.length > 0 && (
+              <div>
+                <h4 className="text-xs font-semibold text-cyan-400 mb-3 flex items-center gap-1.5 uppercase tracking-wider">
+                  <Zap className="w-3 h-3 text-yellow-400" />
+                  Agent Execution Trace
+                </h4>
+                <div className="space-y-2.5">
+                  {trace.map((step: any, idx: number) => (
+                    <div
+                      key={idx}
+                      className="p-2.5 rounded-lg border text-xs font-mono entrance-fade"
+                      style={{
+                        background: "rgba(6,248,255,0.02)",
+                        borderColor: "rgba(6,248,255,0.08)",
+                      }}
+                    >
+                      <div className="flex items-center justify-between text-[10px] text-cyan-400 mb-1">
+                        <span>Step {step.step !== undefined ? step.step : idx + 1}: {step.tool}</span>
+                        {step.result && !step.result.toLowerCase().includes("error") ? (
+                          <span className="text-emerald-400">✓ success</span>
+                        ) : (
+                          <span className="text-rose-400">✗ failed</span>
+                        )}
+                      </div>
+                      {step.thought && (
+                        <div className="text-muted-foreground text-[10px] italic mb-1.5">
+                          "{step.thought}"
+                        </div>
+                      )}
+                      {step.args && Object.keys(step.args).length > 0 && (
+                        <div className="text-[10px] text-cyan-300/80 bg-black/35 p-1.5 rounded overflow-x-auto whitespace-pre-wrap max-h-20 mb-1">
+                          Args: {JSON.stringify(step.args)}
+                        </div>
+                      )}
+                      <div className="text-[10px] text-muted-foreground bg-black/20 p-1.5 rounded max-h-16 overflow-y-auto overflow-x-auto whitespace-pre-wrap font-mono">
+                        {step.result}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {trace && trace.length > 0 && <Separator className="opacity-10" />}
+
+            {/* Execution Metrics */}
+            {metrics && (
+              <div>
+                <h4 className="text-xs font-semibold text-cyan-400 mb-3 flex items-center gap-1.5 uppercase tracking-wider">
+                  <BarChart3 className="w-3 h-3" />
+                  Execution Telemetry
+                </h4>
+                <div className="space-y-2 text-xs text-muted-foreground">
+                  <div className="flex justify-between">
+                    <span>Total Latency:</span>
+                    <span className="font-semibold text-cyan-400">{metrics.total_ms}ms</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Schema Recall:</span>
+                    <span className={`font-semibold ${metrics.schema_recall_at_5 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                      {metrics.schema_recall_at_5 ? '100% (Recall@5)' : 'Partial'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>SQL Validity:</span>
+                    <span className={`font-semibold ${metrics.sql_valid ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {metrics.sql_valid ? 'Valid AST' : 'Invalid'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Self-Repair:</span>
+                    <span className="font-semibold">
+                      {metrics.repair_triggered ? (metrics.repair_succeeded ? '✓ Recovered' : '✗ Failed') : 'Not Needed'}
+                    </span>
+                  </div>
+                  
+                  {/* Pipeline Breakdown */}
+                  <div className="mt-2.5 pt-2 border-t border-white/5 space-y-1.5 text-[10px]">
+                    <div className="flex justify-between text-muted-foreground/60">
+                      <span>• Retrieval:</span>
+                      <span>{metrics.retrieval_ms}ms</span>
+                    </div>
+                    <div className="flex justify-between text-muted-foreground/60">
+                      <span>• Planning:</span>
+                      <span>{metrics.planning_ms}ms</span>
+                    </div>
+                    <div className="flex justify-between text-muted-foreground/60">
+                      <span>• Generation:</span>
+                      <span>{metrics.generation_ms}ms</span>
+                    </div>
+                    <div className="flex justify-between text-muted-foreground/60">
+                      <span>• DB Execution:</span>
+                      <span>{metrics.execution_ms}ms</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {metrics && <Separator className="opacity-10" />}
+
             {/* Extracted Tables */}
             <div>
               <h4 className="text-xs font-semibold text-cyan-400 mb-2.5 flex items-center gap-1.5 uppercase tracking-wider">

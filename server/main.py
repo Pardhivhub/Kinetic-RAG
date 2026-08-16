@@ -42,13 +42,21 @@ from sqlalchemy import create_engine, text
 sys.path.insert(0, os.path.dirname(__file__))
 
 from state import state
-from pipeline.triage import triage
-from pipeline.memory import resolve_query, save_turn, has_history, clear_session
-from pipeline.schema_retriever import index_schema, retrieve_relevant_schema
-from pipeline.kpi_router import find_formula_match, build_template_sql, has_dimensional_modifiers
-from pipeline.sql_generator import generate_sql, format_kpi_context, format_relationships_context
+from pipeline.triage import triage, analyze_query, AgentBudget
+from pipeline.memory import save_turn, has_history, clear_session
+from pipeline.schema_retriever import index_schema, retrieve_hybrid, cosine_rescore, _get_model
+from pipeline.kpi_router import route_query, find_formula_match, build_template_sql, has_dimensional_modifiers
+from pipeline.schema_agent import reason_about_schema
+from pipeline.query_planner import plan_query
+from pipeline.agent_loop import run_agent_loop
 from pipeline.ast_validator import validate_and_fix_sql
-from pipeline.self_corrector import run_with_self_correction
+from pipeline.db_executor import execute_safe
+from pipeline.result_checker import check_result_quality, interpret_result
+from pipeline.self_corrector import repair_sql_loop
+from pipeline.metrics import QueryMetrics, record_metrics, get_metrics_summary
+
+import uuid
+import time
 
 # ──────────────────────────────────────────────────────────────────────────────
 app = FastAPI(title="Kinetic RAG — Dimensional KPI Edition", version="3.2.0")
@@ -123,32 +131,37 @@ def connect_database(req: ConnectRequest):
     try:
         if raw.lower() in ("sample", "test", "demo", "default"):
             state._init_default_sqlite()
+            conn_id = "default"
         else:
-            engine = create_engine(url)
-            with engine.connect() as conn:
-                conn.execute(text("SELECT 1"))
-            state.db_url = url
-            state.engine = engine
-            if "postgresql" in url:
-                state.dialect = "postgres"
-            elif "mysql" in url:
-                state.dialect = "mysql"
-            else:
-                state.dialect = "sqlite"
-            state.refresh_schema()
+            conn_id = state.register(url)
+            state.switch(conn_id)
 
         # Index schema into ChromaDB
         index_schema(state.schema_info, state.db_url)
 
         return {
             "status": "success",
-            "message": f"Connected. {len(state.schema_info.get('tables', []))} tables indexed into ChromaDB.",
+            "message": f"Connected. {len(state.schema_info.get('tables', []))} tables indexed.",
             "schema_info": state.schema_info,
             "rules": state.rules,
+            "connection_id": conn_id
         }
     except Exception as e:
         print(f"[Connect Error] {e}")
         raise HTTPException(400, f"Failed to connect: {e}")
+
+@app.get("/connections")
+def list_connections():
+    return {cid: conn.to_dict() for cid, conn in state.connections.items()}
+
+@app.post("/connections/switch")
+def switch_connection(connection_id: str):
+    try:
+        state.switch(connection_id)
+        index_schema(state.schema_info, state.db_url)
+        return {"status": "success", "message": f"Switched to connection: {connection_id}"}
+    except Exception as e:
+        raise HTTPException(400, str(e))
 
 @app.post("/analyze")
 def analyze_schema():
@@ -204,6 +217,9 @@ def clear_memory(session_id: str = "default"):
     clear_session(session_id)
     return {"status": "success", "message": "Conversation memory cleared"}
 
+@app.get("/metrics/summary")
+def get_metrics(session_id: Optional[str] = None):
+    return get_metrics_summary(session_id)
 
 # ──────────────────────────────────────────────────────────────────────────────
 # CHAT — Dimensional KPI + AI Pipeline
@@ -215,99 +231,204 @@ async def chat(req: ChatRequest):
     model = state.selected_model
 
     def stream():
-        # ── Step 1: Triage ────────────────────────────────────────────────
-        triage_status, clarification_q, suggestions = triage(query)
-        if triage_status == "NEEDS_CLARIFICATION":
-            payload = {"question": clarification_q, "suggestions": suggestions}
+        query_id = str(uuid.uuid4())
+        start_time = time.time()
+        latencies = {}
+
+        # ── Step 1: Query Analysis (Triage + Dialogue Resolution) ──────
+        t_start = time.time()
+        analysis = analyze_query(
+            query=query,
+            schema_info=state.schema_info,
+            formulas=state.rules.get("formulas", {}),
+            session_id=session_id,
+            model_name=model
+        )
+        latencies["analysis_ms"] = int((time.time() - t_start) * 1000)
+
+        if analysis.triage_status == "NEEDS_CLARIFICATION":
+            payload = {
+                "question": analysis.clarification_question,
+                "suggestions": analysis.suggestions
+            }
             yield f"event: clarification\ndata: {safe_json(payload)}\n\n"
             return
 
         yield f"event: pipeline\ndata: {safe_json({'stage': '🧠 Analyzing your question...', 'status': 'active'})}\n\n"
+        
+        if analysis.resolved_query != query:
+            resolved_clean = analysis.resolved_query.replace('"', "'")
+            yield f"event: pipeline\ndata: {safe_json({'stage': '💡 Context resolved: ' + resolved_clean, 'status': 'done'})}\n\n"
 
-        # ── Step 2: Memory / Dialogue Resolution ─────────────────────────
-        if has_history(session_id):
-            resolved_query = resolve_query(query, session_id, model_name=model)
-            if resolved_query != query:
-                resolved_clean = resolved_query.replace('"', "'")
-                yield f"event: pipeline\ndata: {safe_json({'stage': '💡 Context resolved: ' + resolved_clean, 'status': 'done'})}\n\n"
-        else:
-            resolved_query = query
+        # ── Step 2: KPI Router (template-first) ───────────────────────────
+        t_start = time.time()
+        route = route_query(analysis.resolved_query, state.rules.get("formulas", {}), state.dialect)
+        latencies["router_ms"] = int((time.time() - t_start) * 1000)
 
-        # ── Step 3: KPI Router (template-first) ───────────────────────────
-        formulas = state.rules.get("formulas", {})
-        kpi_match = find_formula_match(resolved_query, formulas)
-        is_dimensional = has_dimensional_modifiers(resolved_query)
-
-        initial_sql = None
+        final_sql = ""
+        results = []
         source = "Freeform AI Search"
+        trace_steps = []
+        plan = None
+        sql_valid = True
+        execution_success = True
+        repair_triggered = False
+        repair_succeeded = False
+        verdict = "good"
 
-        # If simple scalar query with no grouping/filtering modifiers, use template directly
-        if kpi_match and not is_dimensional:
-            metric_name, formula_data = kpi_match
-            formula_expr = formula_data.get("formula", "")
-            initial_sql = build_template_sql(formula_data, dialect=state.dialect)
-            source = f"KPI Rule: {metric_name}"
-            yield f"event: pipeline\ndata: {safe_json({'stage': f'📐 Applied Business Rule: {metric_name} ({formula_expr})', 'status': 'done'})}\n\n"
-
-        if not initial_sql:
-            # ── Step 4: Schema & Formula Retrieval for LLM ─────────────
-            if kpi_match and is_dimensional:
-                metric_name, formula_data = kpi_match
-                yield f"event: pipeline\ndata: {safe_json({'stage': f'📐 Applying Business Rule {metric_name} with custom grouping & filters...', 'status': 'active'})}\n\n"
-            else:
-                yield f"event: pipeline\ndata: {safe_json({'stage': '🔍 Searching database schema via ChromaDB AI...', 'status': 'active'})}\n\n"
-
-            schema_ctx = retrieve_relevant_schema(resolved_query, top_k=8)
-            if not schema_ctx:
-                schema_ctx = "\n".join(
-                    f"Table: {t['name']} | Columns: {', '.join(c['name'] for c in t.get('columns', []))}"
-                    for t in state.schema_info.get("tables", [])[:10]
-                )
-
-            kpi_ctx = format_kpi_context(formulas)
-            rel_ctx = format_relationships_context(state.rules.get("relationships", []))
-
-            # ── Step 5: LangChain LLM SQL Generation ──────────────────────
-            yield f"event: pipeline\ndata: {safe_json({'stage': '⚡ Generating custom SQL query with grouping & time filters...', 'status': 'active'})}\n\n"
-            try:
-                initial_sql = generate_sql(
-                    question=resolved_query,
-                    schema_context=schema_ctx,
-                    kpi_formulas=kpi_ctx,
-                    relationships=rel_ctx,
-                    dialect=state.dialect,
-                    model_name=model,
-                )
-            except Exception as e:
-                yield f"event: error\ndata: {safe_json({'message': f'AI generation error: {e}. Ensure Ollama is running.'})}\n\n"
+        if route.path == "template":
+            # Fast-path: Execute verified template SQL directly
+            final_sql = route.template_sql
+            source = f"KPI Rule: {route.formula_data.get('formula')}"
+            yield f"event: pipeline\ndata: {safe_json({'stage': f'📐 Applied Business Rule Template', 'status': 'done'})}\n\n"
+            
+            # Execute safely
+            t_exec_start = time.time()
+            success, results, exec_err = execute_safe(final_sql, state.engine, analysis.agent_budget)
+            latencies["execution_ms"] = int((time.time() - t_exec_start) * 1000)
+            
+            if not success:
+                execution_success = False
+                yield f"event: error\ndata: {safe_json({'message': f'Database execution error: {exec_err}', 'sql': final_sql})}\n\n"
                 return
+        else:
+            # ── Step 3: Hybrid Schema Retrieval (BM25 + Vector + RRF) ───────
+            yield f"event: pipeline\ndata: {safe_json({'stage': '🔍 Retrieving relevant tables & columns...', 'status': 'active'})}\n\n"
+            t_ret_start = time.time()
+            raw_candidates = retrieve_hybrid(analysis.resolved_query, top_k=20)
+            
+            # ── Step 4: Cosine Re-scoring ─────────────────────────────────────
+            model_emb = _get_model()
+            query_vec = model_emb.encode([analysis.resolved_query], show_progress_bar=False).tolist()[0]
+            rescored_ids = cosine_rescore(query_vec, raw_candidates, top_k=8)
+            latencies["retrieval_ms"] = int((time.time() - t_ret_start) * 1000)
 
-        # ── Step 6+7: Self-Correcting Execution ────────────────────────────
-        yield f"event: pipeline\ndata: {safe_json({'stage': '🛡️ Verifying data safety & executing query...', 'status': 'active'})}\n\n"
+            # ── Step 5: Schema Reasoner (FK graph traversal) ─────────────────
+            t_reason_start = time.time()
+            schema_reason = reason_about_schema(analysis.resolved_query, rescored_ids, state.schema_info)
+            latencies["reasoner_ms"] = int((time.time() - t_reason_start) * 1000)
 
-        final_sql, results, attempt_log = run_with_self_correction(
-            initial_sql=initial_sql,
-            question=resolved_query,
-            schema_info=state.schema_info,
-            engine=state.engine,
-            dialect=state.dialect,
-            model_name=model,
+            # ── Step 6: Query Planner ─────────────────────────────────────────
+            t_plan_start = time.time()
+            plan = plan_query(analysis.resolved_query, schema_reason, route, state.dialect, analysis.agent_budget, model)
+            latencies["planning_ms"] = int((time.time() - t_plan_start) * 1000)
+            yield f"event: pipeline\ndata: {safe_json({'stage': '📐 Structured query plan generated', 'status': 'done'})}\n\n"
+
+            # ── Step 7: Agentic SQL Loop ──────────────────────────────────────
+            yield f"event: pipeline\ndata: {safe_json({'stage': '⚡ Running agent tool loop to construct query...', 'status': 'active'})}\n\n"
+            t_gen_start = time.time()
+            generated_sql, trace_steps = run_agent_loop(plan, state.engine, state.schema_info, model)
+            latencies["generation_ms"] = int((time.time() - t_gen_start) * 1000)
+
+            # ── Step 8: SQL Validator (Security, Schema, Dialect) ────────────
+            t_val_start = time.time()
+            try:
+                final_sql = validate_and_fix_sql(
+                    generated_sql,
+                    state.schema_info,
+                    state.dialect,
+                    state.dialect,
+                    analysis.agent_budget.max_rows
+                )
+            except Exception as val_e:
+                sql_valid = False
+                yield f"event: error\ndata: {safe_json({'message': f'SQL Validation safety error: {val_e}', 'sql': generated_sql})}\n\n"
+                return
+            latencies["validation_ms"] = int((time.time() - t_val_start) * 1000)
+
+            # ── Step 9: DB safe execution ─────────────────────────────────────
+            t_exec_start = time.time()
+            success, results, exec_err = execute_safe(final_sql, state.engine, analysis.agent_budget)
+            latencies["execution_ms"] = int((time.time() - t_exec_start) * 1000)
+
+            if not success:
+                execution_success = False
+                # ── Step 11: Repair Agent re-entry ────────────────────────────
+                repair_triggered = True
+                yield f"event: pipeline\ndata: {safe_json({'stage': '↺ SQL failed. Initiating self-repair agent loop...', 'status': 'active'})}\n\n"
+                final_sql, results, repair_log = repair_sql_loop(
+                    final_sql,
+                    exec_err,
+                    plan,
+                    state.schema_info,
+                    state.engine,
+                    analysis.agent_budget,
+                    model
+                )
+                trace_steps.extend([{"step": f"repair_{idx+1}", "tool": "repair", "args": {}, "result": msg} for idx, msg in enumerate(repair_log)])
+                
+                if results:
+                    repair_succeeded = True
+                    execution_success = True
+                else:
+                    yield f"event: error\ndata: {safe_json({'message': f'Self-repair failed. SQL execution error: {exec_err}', 'sql': final_sql})}\n\n"
+                    return
+
+        # ── Step 10: Result Checker & Interpreter ─────────────────────────
+        t_check_start = time.time()
+        if route.path == "template":
+            verdict = "good"
+        else:
+            check = check_result_quality(analysis.resolved_query, final_sql, results, state.schema_info, model)
+            verdict = check["verdict"]
+
+        if verdict == "bad" and not repair_triggered and plan is not None:
+            # Result Checker found logic bug, trigger repair once
+            repair_triggered = True
+            yield f"event: pipeline\ndata: {safe_json({'stage': '↺ Result check failed. Initiating self-repair agent loop...', 'status': 'active'})}\n\n"
+            final_sql, results, repair_log = repair_sql_loop(
+                final_sql,
+                check["reason"],
+                plan,
+                state.schema_info,
+                state.engine,
+                analysis.agent_budget,
+                model
+            )
+            trace_steps.extend([{"step": f"repair_{idx+1}", "tool": "repair", "args": {}, "result": msg} for idx, msg in enumerate(repair_log)])
+            
+            if results:
+                repair_succeeded = True
+                # Re-verify
+                check = check_result_quality(analysis.resolved_query, final_sql, results, state.schema_info, model)
+                verdict = check["verdict"]
+
+        answer_text = interpret_result(analysis.resolved_query, final_sql, results, model)
+        latencies["checking_ms"] = int((time.time() - t_check_start) * 1000)
+
+        # ── Step 12: Record metrics ───────────────────────────────────────
+        total_time_ms = int((time.time() - start_time) * 1000)
+        
+        # Calculate schema recall (were target tables in rescored tables?)
+        recall = True
+        if plan:
+            recall = all(t in schema_reason.tables for t in plan.tables)
+
+        metric_record = QueryMetrics(
+            query_id=query_id,
+            session_id=session_id,
+            schema_recall_at_5=recall,
+            retrieval_latency_ms=latencies.get("retrieval_ms", 0),
+            agent_steps_used=len(trace_steps),
+            agent_budget_max=analysis.agent_budget.max_steps,
+            sql_valid=sql_valid,
+            sql_execution_success=execution_success,
+            repair_triggered=repair_triggered,
+            repair_succeeded=repair_succeeded,
+            result_verdict=verdict,
+            rows_returned=len(results),
+            retrieval_ms=latencies.get("retrieval_ms", 0),
+            planning_ms=latencies.get("planning_ms", 0),
+            generation_ms=latencies.get("generation_ms", 0),
+            execution_ms=latencies.get("execution_ms", 0),
+            total_ms=total_time_ms
         )
+        record_metrics(metric_record)
 
-        if not results and "✓" not in " ".join(attempt_log):
-            yield f"event: error\ndata: {safe_json({'message': 'Unable to retrieve matching records from database.', 'sql': final_sql})}\n\n"
-            return
-
-        # ── Step 8: Save to Memory & Respond ──────────────────────────────
-        row_count = len(results)
-        answer_text = (
-            f"Retrieved **{row_count} record{'s' if row_count != 1 else ''}** ({source})."
-            + (f"\n\n*Context resolved:* \"{resolved_query}\"" if resolved_query != query else "")
-        )
         save_turn(session_id, query, answer_text)
 
-        # ── Stream Answer ──────────────────────────────────────────────────
-        yield f"event: answer\ndata: {safe_json({'answer': answer_text, 'sql': final_sql, 'results': results})}\n\n"
+        # ── Step 13: Yield final answer event ─────────────────────────────
+        yield f"event: answer\ndata: {safe_json({'answer': answer_text, 'sql': final_sql, 'results': results, 'metrics': metric_record.to_dict(), 'trace': trace_steps})}\n\n"
 
     return StreamingResponse(stream(), media_type="text/event-stream")
 

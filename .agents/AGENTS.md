@@ -36,3 +36,15 @@ When building or modifying Text-to-SQL RAG bots:
 
 ### Multi-Turn Dialogue & Topic-Shift Shielding
 - **Topic-Shift Detection:** Multi-turn dialogue resolvers must check for standalone question indicators (e.g., "which machine", "show all", "list all", "total revenue"). When detected, bypass prior conversation date/filter history to prevent historical date constraints (e.g., "June 2026") from bleeding into fresh queries.
+
+### Decimal JSON Serialization Guard
+- When building database agentic loops, always sanitize query results before JSON serialization or LLM prompting. Convert any `decimal.Decimal` types (common in PostgreSQL `NUMERIC` data type reflection) recursively into python `float` or `int`.
+
+### SQLAlchemy Connection Autobegin Transaction Guard
+- Modern SQLAlchemy (v2.0+) autobegins transactions on connection-level statement executions. To configure statement timeouts (e.g., `SET LOCAL statement_timeout`) and execute queries safely without raising transaction state conflicts, always wrap the operations inside a single unified `with conn.begin() as trans:` context block.
+
+### NumPy Array Shape Safety Guard
+- Never evaluate the truth value of raw numpy arrays (e.g., `if norm == 0`). Always flatten multidimensional array inputs to 1D via `np.ravel()` or `.flatten()` prior to evaluating array conditions, calculating norms, or executing cosine rescoring metrics.
+
+### Dialogue Resolver Simplification Guard
+- Dialogue resolvers must simplify follow-up questions to direct schema-matching nouns. Prevent the resolver from generating verbose phrasing (e.g., "What are the details of...") that leads query planners to join unrelated tables.

@@ -118,6 +118,8 @@ export default function Workspace() {
   const [inputFocused, setInputFocused] = useState(false);
   const [tableSimilarity, setTableSimilarity] = useState<{ table: string; score: number }[]>([]);
   const [schemaAnalysis, setSchemaAnalysis] = useState<any>(null);
+  const [activeMetrics, setActiveMetrics] = useState<any>(null);
+  const [activeTrace, setActiveTrace] = useState<any[]>([]);
   
   // Database Connection State
   const [isConnectDialogOpen, setIsConnectDialogOpen] = useState(false);
@@ -365,6 +367,12 @@ export default function Workspace() {
             }
             if (dataObj.results) {
               currentResults = Array.isArray(dataObj.results) ? dataObj.results : dataObj.results.rows;
+            }
+            if (dataObj.metrics) {
+              setActiveMetrics(dataObj.metrics);
+            }
+            if (dataObj.trace) {
+              setActiveTrace(dataObj.trace);
             }
           } else if (event === "clarification") {
             currentAnswer = dataObj.question;
@@ -752,6 +760,8 @@ export default function Workspace() {
         schemaAnalysis={schemaAnalysis}
         tableSimilarity={tableSimilarity}
         schema={schema}
+        metrics={activeMetrics}
+        trace={activeTrace}
       />
 
       {/* Database Connection Dialog */}

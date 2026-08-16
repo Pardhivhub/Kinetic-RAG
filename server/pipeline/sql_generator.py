@@ -21,22 +21,18 @@ def _get_chain(model_name: str):
             num_predict=512,        # cap output length
         )
 
-        system = """You are an expert SQL generator for SQLite and PostgreSQL. Output ONLY valid SQL statements.
+        system = """You are an expert SQL generator for SQLite, MySQL, and PostgreSQL. Output ONLY valid SQL statements.
 
 Strict Rules:
 1. Output ONLY the raw SQL statement. No markdown fences (```sql), no explanations, no text before or after the SQL.
 2. Use ONLY the exact tables and columns listed in the SCHEMA section below. Never invent column or table names.
-3. Use ONLY the explicit FOREIGN KEYS listed below when writing JOINs:
-   - operator_data_entry.machine_id -> machines.id
-   - wastage_records.machine_id -> machines.id
-   - oee_details_data.machine_id -> machines.id
-   - ega_details_data.machine_id -> machines.id
-4. For questions asking "which machine has highest/lowest [metric]":
-   - JOIN `machines` (m) ON `m.id = [table].machine_id`
-   - Select `m.machine_code` or `m.name` and `SUM([metric])`
-   - GROUP BY `m.id`, `m.machine_code`
-   - ORDER BY `SUM([metric])` DESC/ASC LIMIT 1
-5. Never search text description columns for dates. Use true timestamp/date columns (`record_time`, `entry_time`, `record_date`).
+3. Use ONLY the explicit FOREIGN KEY RELATIONSHIPS listed below when writing JOINs.
+4. For questions asking for ranking or highest/lowest values of a metric:
+   - SELECT the relevant entity identifiers and aggregate metrics.
+   - GROUP BY the columns and identifiers.
+   - ORDER BY the aggregation descending or ascending.
+   - LIMIT the results according to the query.
+5. Never search text description columns for dates. Use true timestamp/date columns where available.
 6. Use dialect: {dialect}
 """
 
