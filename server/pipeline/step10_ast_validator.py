@@ -149,7 +149,7 @@ def validate_and_fix_sql(
             # Fallback: Pick the first non-ID numeric column
             if not best_col and tbl_types:
                 for c, ctype in tbl_types.items():
-                    if c not in ("id", "machine_id", "reason_id", "user_id", "line_id") and not c.endswith("_id"):
+                    if c != "id" and not c.endswith("_id"):
                         if _is_numeric_type(ctype):
                             best_col = c
                             break

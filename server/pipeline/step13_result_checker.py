@@ -21,11 +21,12 @@ Output a JSON object ONLY with fields:
   "reason": "explanation of your reasoning"
 }}
 
-Rule:
-- An empty result list is "plausible_empty" if the query asks for something very specific, rare, or filtered by selective constraints (e.g. status='failed' when all are completed).
-- An empty result is "bad" if the query is general and should return rows, or if the SQL filters on a non-existent value.
-- If the result contains NULL for aggregations where rows exist, it is "bad".
-- If the query returns logical rows matching the intent, it is "good".
+Rules:
+- Aggregations like SUM(), COUNT(), AVG(), MAX(), MIN() naturally return a SINGLE ROW with the calculated metric. This is completely expected and is "good".
+- If the query returned one or more valid data rows matching the question, the verdict MUST be "good".
+- An empty result list (0 rows) is "plausible_empty" if the query asks for something specific, rare, or filtered by selective constraints.
+- An empty result (0 rows) is "bad" only if the query is general without filters and expected rows.
+- If the result contains NULL where data should exist, it is "bad".
 """
         human = """USER QUESTION: {query}
 SQL EXECUTED: {sql}

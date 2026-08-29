@@ -68,6 +68,7 @@ class BM25Scorer:
         for idx in range(self.corpus_size):
             doc_id = self.doc_ids[idx]
             doc_len = self.doc_lens[idx]
+
             tf_dict = self.term_freqs[idx]
             score = 0.0
             for token in query_tokens:

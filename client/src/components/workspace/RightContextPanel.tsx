@@ -65,38 +65,44 @@ export function RightContextPanel({
                   Agent Execution Trace
                 </h4>
                 <div className="space-y-2.5">
-                  {trace.map((step: any, idx: number) => (
-                    <div
-                      key={idx}
-                      className="p-2.5 rounded-lg border text-xs font-mono entrance-fade"
-                      style={{
-                        background: "rgba(6,248,255,0.02)",
-                        borderColor: "rgba(6,248,255,0.08)",
-                      }}
-                    >
-                      <div className="flex items-center justify-between text-[10px] text-cyan-400 mb-1">
-                        <span>Step {step.step !== undefined ? step.step : idx + 1}: {step.tool}</span>
-                        {step.result && !step.result.toLowerCase().includes("error") ? (
-                          <span className="text-emerald-400">✓ success</span>
-                        ) : (
-                          <span className="text-rose-400">✗ failed</span>
+                  {trace.map((step: any, idx: number) => {
+                    const isSuccess = step.result && !step.result.toLowerCase().includes("error");
+                    return (
+                      <details
+                        key={idx}
+                        className="p-2.5 rounded-lg border text-xs font-mono entrance-fade group"
+                        style={{
+                          background: "rgba(6,248,255,0.02)",
+                          borderColor: "rgba(6,248,255,0.08)",
+                        }}
+                        open
+                      >
+                        <summary className="flex items-center justify-between text-[10px] text-cyan-400 cursor-pointer select-none font-semibold">
+                          <span>Step {step.step !== undefined ? step.step : idx + 1}: {step.tool}</span>
+                          {isSuccess ? (
+                            <span className="text-emerald-400 font-bold">✓ success</span>
+                          ) : (
+                            <span className="text-rose-400 font-bold">✗ failed</span>
+                          )}
+                        </summary>
+                        {step.thought && (
+                          <div className="text-muted-foreground text-[10px] italic mt-2 mb-1.5">
+                            "{step.thought}"
+                          </div>
                         )}
-                      </div>
-                      {step.thought && (
-                        <div className="text-muted-foreground text-[10px] italic mb-1.5">
-                          "{step.thought}"
-                        </div>
-                      )}
-                      {step.args && Object.keys(step.args).length > 0 && (
-                        <div className="text-[10px] text-cyan-300/80 bg-black/35 p-1.5 rounded overflow-x-auto whitespace-pre-wrap max-h-20 mb-1">
-                          Args: {JSON.stringify(step.args)}
-                        </div>
-                      )}
-                      <div className="text-[10px] text-muted-foreground bg-black/20 p-1.5 rounded max-h-16 overflow-y-auto overflow-x-auto whitespace-pre-wrap font-mono">
-                        {step.result}
-                      </div>
-                    </div>
-                  ))}
+                        {step.args && Object.keys(step.args).length > 0 && (
+                          <div className="text-[10px] text-cyan-300/80 bg-black/35 p-2 rounded overflow-x-auto whitespace-pre-wrap mb-1.5 border border-cyan-500/10 max-h-60 overflow-y-auto">
+                            <strong>Args:</strong> {JSON.stringify(step.args, null, 2)}
+                          </div>
+                        )}
+                        {step.result && (
+                          <div className="text-[10px] text-muted-foreground bg-black/40 p-2 rounded max-h-80 overflow-y-auto overflow-x-auto whitespace-pre-wrap font-mono border border-white/5">
+                            {step.result}
+                          </div>
+                        )}
+                      </details>
+                    );
+                  })}
                 </div>
               </div>
             )}

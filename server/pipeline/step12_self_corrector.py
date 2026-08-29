@@ -2,8 +2,8 @@
 server/pipeline/self_corrector.py — Coordinates self-repair by re-entering the Agentic SQL Loop with error context.
 """
 from typing import Tuple, List, Dict, Any
-from pipeline.triage import AgentBudget
-from pipeline.db_executor import execute_safe
+from pipeline.step02_triage import AgentBudget
+from pipeline.step11_db_executor import execute_safe
 
 def repair_sql_loop(
     broken_sql: str,
@@ -20,9 +20,9 @@ def repair_sql_loop(
     Each attempt runs through the entire validation, execution, and plausibility check loop.
     """
     # Import dynamically to break circular dependencies
-    from pipeline.agent_loop import run_agent_loop_with_error
-    from pipeline.ast_validator import validate_and_fix_sql
-    from pipeline.result_checker import check_result_quality
+    from pipeline.step08_agent_loop import run_agent_loop_with_error
+    from pipeline.step10_ast_validator import validate_and_fix_sql
+    from pipeline.step13_result_checker import check_result_quality
     
     current_sql = broken_sql
     current_error = error_msg

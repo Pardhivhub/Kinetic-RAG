@@ -7,8 +7,8 @@ from typing import List, Dict, Tuple, Optional, Any
 from langchain_ollama import ChatOllama
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from pipeline.triage import AgentBudget
-from pipeline.schema_agent import SchemaReason
+from pipeline.step02_triage import AgentBudget
+from pipeline.step06_schema_agent import SchemaReason
 
 @dataclass
 class QueryPlan:

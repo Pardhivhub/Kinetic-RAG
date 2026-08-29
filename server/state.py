@@ -4,7 +4,7 @@ state.py — Shared application state: DB engine, schema, rules, ChromaDB collec
 import os
 from typing import Dict, Any, List, Optional
 from sqlalchemy import create_engine, inspect, text
-from pipeline.db_connector import connect_database, introspect, compute_schema_hash, ConnectionInfo
+from pipeline.step01_db_connector import connect_database, introspect, compute_schema_hash, ConnectionInfo
 
 
 class SystemState:
@@ -161,7 +161,7 @@ class SystemState:
                 formulas["OEE Availability (%)"] = {
                     "formula": "ROUND(SUM(total_on_time)*100.0/NULLIF(SUM(total_on_time+total_stop_time),0),2)",
                     "table": tname,
-                    "aliases": ["oee availability", "availability rate", "uptime percentage"]
+                    "aliases": ["oee", "oee percentage", "oee availability", "availability rate", "uptime percentage"]
                 }
                 formulas["Total Stop Time Hours"] = {
                     "formula": "ROUND(SUM(total_stop_time)/3600.0,2)",

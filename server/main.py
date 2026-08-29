@@ -42,18 +42,20 @@ from sqlalchemy import create_engine, text
 sys.path.insert(0, os.path.dirname(__file__))
 
 from state import state
-from pipeline.triage import triage, analyze_query, AgentBudget
-from pipeline.memory import save_turn, has_history, clear_session
-from pipeline.schema_retriever import index_schema, retrieve_hybrid, cosine_rescore, _get_model
-from pipeline.kpi_router import route_query, find_formula_match, build_template_sql, has_dimensional_modifiers
-from pipeline.schema_agent import reason_about_schema
-from pipeline.query_planner import plan_query
-from pipeline.agent_loop import run_agent_loop
-from pipeline.ast_validator import validate_and_fix_sql
-from pipeline.db_executor import execute_safe
-from pipeline.result_checker import check_result_quality, interpret_result
-from pipeline.self_corrector import repair_sql_loop
-from pipeline.metrics import QueryMetrics, record_metrics, get_metrics_summary
+from pipeline.step02_triage import triage, analyze_query, AgentBudget
+from pipeline.step03_memory import save_turn, has_history, clear_session
+from pipeline.step05_schema_retriever import index_schema, retrieve_hybrid, cosine_rescore, _get_model
+from pipeline.step04_kpi_router import route_query, find_formula_match, build_template_sql
+
+from pipeline.step06_schema_agent import reason_about_schema
+from pipeline.step07_query_planner import plan_query
+from pipeline.step08_agent_loop import run_agent_loop
+from pipeline.step10_ast_validator import validate_and_fix_sql
+from pipeline.step11_db_executor import execute_safe
+from pipeline.step13_result_checker import check_result_quality, interpret_result
+from pipeline.step12_self_corrector import repair_sql_loop
+from pipeline.step14_metrics import QueryMetrics, record_metrics, get_metrics_summary
+from pipeline.step15_formula_discoverer import discover_candidate_formulas
 
 import uuid
 import time
@@ -88,6 +90,13 @@ class FormulaRequest(BaseModel):
     aliases: Optional[List[str]] = []
     query: Optional[str] = ""
 
+class ApproveFormulaRequest(BaseModel):
+    metric: str
+    formula: str
+    table: str
+    aliases: Optional[List[str]] = []
+    description: Optional[str] = ""
+
 class RelationshipRequest(BaseModel):
     from_table: str
     from_column: str
@@ -115,6 +124,116 @@ def get_models():
 def select_model(req: ModelSelectRequest):
     state.selected_model = req.model
     return {"status": "success", "selected": state.selected_model}
+
+@app.post("/formulas/discover")
+def discover_formulas_endpoint():
+    """
+    Triggers automated agentic discovery of candidate business KPI formulas for active database schema.
+    """
+    if not state.schema_info:
+        raise HTTPException(400, "No database connected")
+
+    candidates = discover_candidate_formulas(
+        schema_info=state.schema_info,
+        model_name=state.selected_model,
+        dialect=state.dialect
+    )
+    return {
+        "status": "success",
+        "count": len(candidates),
+        "candidates": candidates
+    }
+
+def _dry_run_formula(formula: str, table: str) -> tuple[bool, Any, Optional[str]]:
+    """
+    Validates formula syntax via sqlglot and executes a 1-row dry-run against the live DB.
+    Returns (success, sample_value, error_message).
+    """
+    import sqlglot
+    import decimal
+
+    # 1. AST syntax check
+    try:
+        sqlglot.parse_one(f"SELECT {formula} AS metric_val FROM {table}", read=state.dialect)
+    except Exception as e:
+        return False, None, f"SQL Syntax Error: {e}"
+
+    # 2. Live database execution test (LIMIT 1)
+    if not state.engine:
+        return True, None, None
+
+    try:
+        test_sql = f"SELECT {formula} AS metric_val FROM {table} LIMIT 1"
+        with state.engine.connect() as conn:
+            with conn.begin():
+                result = conn.execute(text(test_sql)).fetchone()
+                if result is not None:
+                    raw_val = result[0]
+                    if isinstance(raw_val, decimal.Decimal):
+                        raw_val = float(raw_val)
+                    return True, raw_val, None
+                return True, "No rows in table", None
+    except Exception as e:
+        return False, None, f"Database Dry-Run Failed on '{table}': {e}"
+
+
+@app.post("/formulas/approve")
+def approve_formula(req: ApproveFormulaRequest):
+    """
+    Approves a candidate formula, runs live DB dry-run test, and saves as approved.
+    """
+    ok, sample_val, err = _dry_run_formula(req.formula, req.table)
+    if not ok:
+        raise HTTPException(400, err)
+
+    state.rules.setdefault("formulas", {})[req.metric] = {
+        "formula": req.formula,
+        "table": req.table,
+        "status": "approved",
+        "sample_value": sample_val,
+        "aliases": req.aliases or [req.metric.lower()],
+        "description": req.description or ""
+    }
+    return {
+        "status": "success",
+        "message": f"Formula '{req.metric}' verified and approved!",
+        "sample_value": sample_val
+    }
+
+
+@app.post("/formulas/update")
+def update_formula(req: ApproveFormulaRequest):
+    """
+    Edits and approves a formula with live DB dry-run test and sample preview.
+    """
+    ok, sample_val, err = _dry_run_formula(req.formula, req.table)
+    if not ok:
+        raise HTTPException(400, err)
+
+    state.rules.setdefault("formulas", {})[req.metric] = {
+        "formula": req.formula,
+        "table": req.table,
+        "status": "approved",
+        "sample_value": sample_val,
+        "aliases": req.aliases or [req.metric.lower()],
+        "description": req.description or ""
+    }
+    return {
+        "status": "success",
+        "message": f"Formula '{req.metric}' verified and updated!",
+        "sample_value": sample_val
+    }
+
+
+@app.post("/formulas/reject/{metric}")
+def reject_formula(metric: str):
+    """
+    Rejects and deletes a candidate formula.
+    """
+    state.rules.get("formulas", {}).pop(metric, None)
+    return {"status": "success", "message": f"Formula '{metric}' rejected."}
+
+
 
 @app.post("/connect")
 def connect_database(req: ConnectRequest):
@@ -260,10 +379,41 @@ async def chat(req: ChatRequest):
             resolved_clean = analysis.resolved_query.replace('"', "'")
             yield f"event: pipeline\ndata: {safe_json({'stage': '💡 Context resolved: ' + resolved_clean, 'status': 'done'})}\n\n"
 
+        # ── Step 1.5: Dynamic Semantic Schema Understanding ─────────────
+        if analysis.semantic_target == "schema":
+            tables = state.schema_info.get("tables", [])
+            tbl_details = [{"table_name": t["name"], "column_count": len(t.get("columns", []))} for t in tables]
+            
+            if tables:
+                table_list_str = "\n".join(f"- **`{t['name']}`** ({len(t.get('columns', []))} columns: {', '.join(c['name'] for c in t.get('columns', [])[:5])}{'...' if len(t.get('columns', [])) > 5 else ''})" for t in tables)
+                goal_msg = f"\n\n*Goal: {analysis.semantic_goal}*" if analysis.semantic_goal else ""
+                answer_text = f"The connected database contains **{len(tables)} tables**:\n\n{table_list_str}{goal_msg}"
+            else:
+                answer_text = "No tables found in the currently connected database."
+
+            metric_record = QueryMetrics(
+                query_id=query_id,
+                session_id=session_id,
+                schema_recall_at_5=True,
+                total_ms=int((time.time() - start_time) * 1000),
+                result_verdict="good",
+                rows_returned=len(tables)
+            )
+            record_metrics(metric_record)
+            save_turn(session_id, query, answer_text)
+
+            yield f"event: answer\ndata: {safe_json({'answer': answer_text, 'sql': '', 'results': tbl_details, 'metrics': metric_record.to_dict(), 'trace': []})}\n\n"
+            return
+
         # ── Step 2: KPI Router (template-first) ───────────────────────────
         t_start = time.time()
-        route = route_query(analysis.resolved_query, state.rules.get("formulas", {}), state.dialect)
+        is_dim = analysis.intent == "kpi_dimensional"
+        route = route_query(analysis.resolved_query, state.rules.get("formulas", {}), state.dialect, is_dimensional=is_dim)
         latencies["router_ms"] = int((time.time() - t_start) * 1000)
+
+
+
+
 
         final_sql = ""
         results = []

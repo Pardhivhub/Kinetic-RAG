@@ -1,5 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.db
+*.sqlite3
+
 # Dependencies
 **/node_modules
+
 .pnpm-store/
 
 # Build outputs
