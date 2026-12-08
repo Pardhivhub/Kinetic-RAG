@@ -114,12 +114,19 @@ def introspect(engine: Engine, dialect: str) -> dict:
 
         # Foreign Keys
         fks_info = []
+        foreign_key_constraints = []
         try:
             fks = inspector.get_foreign_keys(name)
             for fk in fks:
                 referred_table = fk["referred_table"]
                 constrained_cols = fk["constrained_columns"]
                 referred_cols = fk["referred_columns"]
+                if referred_table and constrained_cols and len(constrained_cols) == len(referred_cols):
+                    foreign_key_constraints.append({
+                        "columns": constrained_cols,
+                        "referred_table": referred_table,
+                        "referred_columns": referred_cols,
+                    })
                 
                 # Add to local columns' metadata
                 for c_col, r_col in zip(constrained_cols, referred_cols):
@@ -145,6 +152,7 @@ def introspect(engine: Engine, dialect: str) -> dict:
             "columns": columns_info,
             "primary_key": pk_info,
             "foreign_keys": fks_info,
+            "foreign_key_constraints": foreign_key_constraints,
             "unique_constraints": unique_info,
             "estimated_rows": row_count
         })
